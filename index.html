@@ -2,7 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="mobile-web-app-capable" content="yes" />
 <title>Home Run Beat · 棒球少年</title>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Bungee&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
 <style>
@@ -13,6 +16,12 @@
     font-family: "Zen Kaku Gothic New", -apple-system, "PingFang SC", "Segoe UI", sans-serif;
     color: #1a1a1a;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    touch-action: manipulation; /* 禁用双击缩放 */
+    overscroll-behavior: none;
+  }
   }
   #app { position: fixed; inset: 0; }
   canvas { display: block; }
@@ -671,6 +680,72 @@
   .diff-btn.sel[data-diff="2"] { background: #ff6f00; }
   .diff-btn.sel[data-diff="3"] { background: #6a1b9a; }
   .diff-btn.sel small { opacity: 1; }
+
+  /* ============ 手机端适配 ============ */
+  @media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    /* HUD 整体缩小往中间挪 */
+    .hud-top { padding: 0 12px; top: 12px; }
+    .panel { padding: 6px 10px; transform: rotate(-1deg); box-shadow: 3px 3px 0 #111; }
+    .score { font-size: 12px; }
+    .score-value { font-size: 22px; }
+    .combo-value { font-size: 22px; }
+    .combo-label { font-size: 10px; letter-spacing: 2px; }
+
+    .health { top: 14px; width: 180px; }
+    .health-bar { height: 12px; }
+    .health-label { font-size: 10px; }
+
+    /* 判定字和拟声词缩小 */
+    .judge { font-size: 54px; top: 38%; -webkit-text-stroke: 3px #111; text-shadow: 4px 4px 0 #111, -1px -1px 0 #fff; }
+    .sfx   { font-size: 44px; -webkit-text-stroke: 3px #111; text-shadow: 4px 4px 0 #ff6f00, 6px 6px 0 #111; }
+
+    /* 底部按键：占满整行、加大点击区 */
+    .lanes { bottom: 16px; gap: 6px; left: 6px; right: 6px; transform: none; justify-content: space-between; width: auto; }
+    .lane-key {
+      flex: 1 1 0; width: auto; min-width: 0;
+      padding: 14px 0;
+      box-shadow: 3px 3px 0 #111;
+    }
+    .lane-key .k { font-size: 22px; }
+    .lane-key .p { font-size: 9px; letter-spacing: 0.5px; }
+    .mode-5k .lane-key[data-lane="2"] { flex: 1.4; }
+
+    /* 大号 combo 数字缩小 */
+    .big-combo { left: 4% !important; top: 40%; }
+    .big-combo .num { font-size: 72px; -webkit-text-stroke: 3px #111; }
+    .big-combo .label { font-size: 16px; letter-spacing: 3px; -webkit-text-stroke: 2px #111; }
+
+    /* 开始 overlay 的卡片紧凑一点 */
+    .card { padding: 22px 20px; max-width: 92vw; transform: rotate(-1deg); }
+    .card h1 { font-size: 40px; letter-spacing: 2px; -webkit-text-stroke: 2px #111; text-shadow: 4px 4px 0 #111, 6px 6px 0 #ffd54f; }
+    .card .sub { font-size: 14px; letter-spacing: 2px; margin-bottom: 10px; }
+    .rules { font-size: 12px; line-height: 1.7; padding: 10px; margin: 10px 0; }
+    .difficulty { gap: 6px; margin: 8px 0 12px; }
+    .diff-btn { padding: 8px 10px; min-width: 0; flex: 1 1 0; font-size: 14px; box-shadow: 3px 3px 0 #111; }
+    .diff-btn small { font-size: 10px; }
+    .btn { padding: 12px 28px; font-size: 18px; letter-spacing: 3px; box-shadow: 4px 4px 0 #111; }
+
+    /* 火焰球连打提示缩小 */
+    .smash-prompt { font-size: 38px; -webkit-text-stroke: 3px #111; text-shadow: 4px 4px 0 #e53935, 6px 6px 0 #111; }
+    .smash-prompt .hp { font-size: 14px; }
+    .smash-prompt .key { font-size: 20px; padding: 3px 10px; box-shadow: 3px 3px 0 #111; }
+
+    /* 倒计时 */
+    .countdown-text { font-size: 150px; -webkit-text-stroke: 5px #111; text-shadow: 8px 8px 0 #111; }
+    .countdown-text.ready { font-size: 100px; }
+    .countdown-text.go { font-size: 180px; }
+
+    /* 评级字 */
+    .rank-letter { font-size: 160px; -webkit-text-stroke: 5px #111; text-shadow: 8px 8px 0 #111; }
+    .crybaby { font-size: 120px; }
+    .cheer-girl { font-size: 60px; }
+  }
+
+  /* 高 DPI 手机横屏时仍用横版布局 */
+  @media (max-width: 768px) and (orientation: landscape) {
+    .big-combo { top: 35%; }
+    .judge { font-size: 64px; }
+  }
 </style>
 </head>
 <body>
@@ -777,9 +852,25 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.appendChild(renderer.domElement);
 
-window.addEventListener('resize', () => {
-  camera.aspect = W() / H();
+// 根据屏幕比例调整相机，保证 5 条轨道都显示
+function updateCameraForAspect() {
+  const w = W(), h = H();
+  camera.aspect = w / h;
+  if (w / h < 0.9) {
+    // 竖屏 / 窄屏：更大 FOV + 相机拉远一点
+    camera.fov = 82;
+    camera.position.set(0, 4.2, 9);
+  } else {
+    // 横屏
+    camera.fov = 62;
+    camera.position.set(0, 3.4, 7);
+  }
   camera.updateProjectionMatrix();
+}
+updateCameraForAspect();
+
+window.addEventListener('resize', () => {
+  updateCameraForAspect();
   renderer.setSize(W(), H());
 });
 
@@ -1004,91 +1095,329 @@ function buildLanes() {
 }
 buildLanes();
 
-/* ---------- 投手（低模小人 + 卡通描边） ---------- */
-const pitcher = new THREE.Group();
+/* ---------- 人物材质库 ---------- */
+const jerseyMat = new THREE.MeshToonMaterial({ color: 0xffffff });
+const pantsMat  = new THREE.MeshToonMaterial({ color: 0xeeeeee });
+const skinMat   = new THREE.MeshToonMaterial({ color: 0xffd6b3 });
+const capMat    = new THREE.MeshToonMaterial({ color: 0x1a237e });
+const stripeMat_ = new THREE.MeshToonMaterial({ color: 0x1a237e });
+const collarMat = new THREE.MeshToonMaterial({ color: 0xd32f2f });
+const sockMat   = new THREE.MeshToonMaterial({ color: 0x1a237e });
+const gloveMat  = new THREE.MeshToonMaterial({ color: 0x6d4c2b });
+const steelMat  = new THREE.MeshToonMaterial({ color: 0xd8dde3 });
+const steelTipMat = new THREE.MeshToonMaterial({ color: 0xfafafa });
+const shoeMat   = new THREE.MeshToonMaterial({ color: 0x222222 });
+const eyeMat    = new THREE.MeshBasicMaterial({ color: 0x111111 });
+
+/* 构建一个"真人形"角色（支持扭腰、抬腿、甩臂）
+ * 返回 { group, parts }，parts 是各关节引用，用来动画化
+ */
+function buildPlayer({ facingBack = false, jerseyNumber = false, showCollar = true } = {}) {
+  const g = new THREE.Group();
+
+  // 躯干（torso）：从髋部开始往上
+  const torso = new THREE.Group();
+  torso.position.y = 1.25;
+  g.add(torso);
+
+  // upperBody：胸/头/肩的统一 pivot（可前倾而不带动腿）
+  const upperBody = new THREE.Group();
+  torso.add(upperBody);
+
+  // 胸腔
+  const chest = new THREE.Mesh(
+    new THREE.BoxGeometry(0.72, 0.6, 0.42),
+    jerseyMat
+  );
+  chest.position.y = 0.35;
+  chest.castShadow = true;
+  upperBody.add(chest); addOutline(chest, 1.04);
+
+  // 腰
+  const waist = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.28, 0.38),
+    jerseyMat
+  );
+  waist.position.y = -0.02;
+  waist.castShadow = true;
+  upperBody.add(waist); addOutline(waist, 1.05);
+
+  // 球衣竖条纹
+  for (let i = 0; i < 3; i++) {
+    const x = (i - 1) * 0.18;
+    const s = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.88, 0.04),
+      stripeMat_
+    );
+    const zFace = facingBack ? -0.22 : 0.22;
+    s.position.set(x, 0.25, zFace);
+    upperBody.add(s);
+  }
+  // 领口
+  if (!facingBack && showCollar) {
+    const collar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.35, 0.1, 0.06),
+      collarMat
+    );
+    collar.position.set(0, 0.6, 0.22);
+    upperBody.add(collar);
+    const v1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.04), collarMat);
+    v1.position.set(-0.07, 0.5, 0.22); v1.rotation.z = -0.3;
+    upperBody.add(v1);
+    const v2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.04), collarMat);
+    v2.position.set(0.07, 0.5, 0.22); v2.rotation.z = 0.3;
+    upperBody.add(v2);
+  }
+  if (jerseyNumber) {
+    const num = new THREE.Mesh(
+      new THREE.BoxGeometry(0.25, 0.32, 0.02),
+      collarMat
+    );
+    num.position.set(0, 0.3, -0.22);
+    upperBody.add(num);
+  }
+
+  // —— 头（带脖）
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.13, 0.16, 0.15, 12),
+    skinMat
+  );
+  neck.position.y = 0.72;
+  upperBody.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 20), skinMat);
+  head.position.y = 0.96;
+  head.castShadow = true;
+  upperBody.add(head); addOutline(head, 1.04);
+
+  if (!facingBack) {
+    const eyeL = new THREE.Mesh(new THREE.CircleGeometry(0.035, 12), eyeMat);
+    eyeL.position.set(-0.1, 0.98, 0.28);
+    upperBody.add(eyeL);
+    const eyeR = new THREE.Mesh(new THREE.CircleGeometry(0.035, 12), eyeMat);
+    eyeR.position.set(0.1, 0.98, 0.28);
+    upperBody.add(eyeR);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.015, 0.01), eyeMat);
+    mouth.position.set(0, 0.88, 0.29);
+    upperBody.add(mouth);
+  }
+
+  const cap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    capMat
+  );
+  cap.position.y = 1.04;
+  upperBody.add(cap); addOutline(cap, 1.04);
+  const brim = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.04, 0.3),
+    capMat
+  );
+  brim.position.set(0, 0.97, facingBack ? -0.22 : 0.22);
+  upperBody.add(brim);
+  const capLogo = new THREE.Mesh(
+    new THREE.CircleGeometry(0.07, 12),
+    collarMat
+  );
+  capLogo.position.set(0, 1.05, facingBack ? -0.3 : 0.3);
+  capLogo.rotation.y = facingBack ? Math.PI : 0;
+  upperBody.add(capLogo);
+
+  // —— 右肩 → 右臂
+  const shoulderR = new THREE.Group();
+  shoulderR.position.set(0.42, 0.5, 0);
+  upperBody.add(shoulderR);
+  const upperArmR = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.09, 0.4, 12),
+    jerseyMat
+  );
+  upperArmR.geometry.translate(0, -0.2, 0);
+  upperArmR.castShadow = true;
+  shoulderR.add(upperArmR); addOutline(upperArmR, 1.06);
+
+  const elbowR = new THREE.Group();
+  elbowR.position.y = -0.4;
+  shoulderR.add(elbowR);
+  const foreArmR = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.08, 0.38, 12),
+    skinMat
+  );
+  foreArmR.geometry.translate(0, -0.19, 0);
+  foreArmR.castShadow = true;
+  elbowR.add(foreArmR); addOutline(foreArmR, 1.06);
+  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), skinMat);
+  handR.position.y = -0.4;
+  elbowR.add(handR);
+
+  // —— 左肩 → 左臂 + 手套
+  const shoulderL = new THREE.Group();
+  shoulderL.position.set(-0.42, 0.5, 0);
+  upperBody.add(shoulderL);
+  const upperArmL = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.09, 0.4, 12),
+    jerseyMat
+  );
+  upperArmL.geometry.translate(0, -0.2, 0);
+  upperArmL.castShadow = true;
+  shoulderL.add(upperArmL); addOutline(upperArmL, 1.06);
+
+  const elbowL = new THREE.Group();
+  elbowL.position.y = -0.4;
+  shoulderL.add(elbowL);
+  const foreArmL = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.08, 0.38, 12),
+    skinMat
+  );
+  foreArmL.geometry.translate(0, -0.19, 0);
+  foreArmL.castShadow = true;
+  elbowL.add(foreArmL); addOutline(foreArmL, 1.06);
+  const gloveL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), gloveMat);
+  gloveL.position.y = -0.42;
+  elbowL.add(gloveL); addOutline(gloveL, 1.06);
+
+  // —— 髋部（腿挂在 torso 上，不受 upperBody 前倾影响）
+  const hip = new THREE.Group();
+  hip.position.y = -0.18;
+  torso.add(hip);
+
+  function buildLeg(side) {
+    const hipJ = new THREE.Group();
+    hipJ.position.set(side * 0.17, 0, 0);
+    hip.add(hipJ);
+    // 大腿
+    const thigh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.12, 0.55, 12),
+      pantsMat
+    );
+    thigh.geometry.translate(0, -0.275, 0);
+    thigh.castShadow = true;
+    hipJ.add(thigh); addOutline(thigh, 1.05);
+    // 膝
+    const knee = new THREE.Group();
+    knee.position.y = -0.55;
+    hipJ.add(knee);
+    // 小腿（袜筒颜色）
+    const shin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.09, 0.5, 12),
+      sockMat
+    );
+    shin.geometry.translate(0, -0.25, 0);
+    shin.castShadow = true;
+    knee.add(shin); addOutline(shin, 1.06);
+    // 鞋
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.32), shoeMat);
+    shoe.position.set(0, -0.55, 0.05);
+    knee.add(shoe); addOutline(shoe, 1.04);
+    return { hipJ, knee };
+  }
+  const { hipJ: hipL, knee: kneeLg } = buildLeg(-1);
+  const { hipJ: hipR, knee: kneeRg } = buildLeg( 1);
+
+  return {
+    group: g,
+    parts: {
+      torso, upperBody, head, cap,
+      shoulderR, elbowR, handR,
+      shoulderL, elbowL, gloveL,
+      hipL, hipR, kneeLg, kneeRg,
+      chest, waist,
+    },
+  };
+}
+
+// —— 投手 —— 正面朝向摄像机（facingBack: false）
+const pitcherRig = buildPlayer({ facingBack: false, showCollar: false });
+const pitcher = pitcherRig.group;
+const P = pitcherRig.parts;
 pitcher.position.set(0, 0, PITCHER_Z);
 scene.add(pitcher);
 
-const jerseyMat = new THREE.MeshToonMaterial({ color: 0xf5f5f5 });
-const pantsMat  = new THREE.MeshToonMaterial({ color: 0x263238 });
-const skinMat   = new THREE.MeshToonMaterial({ color: 0xffd6b3 });
-const capMat    = new THREE.MeshToonMaterial({ color: 0xd32f2f });
+// 旧 API 兼容别名（动画代码里用的）
+const body   = P.upperBody; // 前倾用 upperBody（不带动腿）
+const head   = P.head;
+const armR   = P.shoulderR;
+const armL   = P.shoulderL;
+const legL   = P.hipL;
+const legR   = P.hipR;
 
-// 身体
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.1, 4, 8), jerseyMat);
-body.position.y = 1.55; body.castShadow = true;
-pitcher.add(body); addOutline(body);
-// 腿
-const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.9, 4, 8), pantsMat);
-legL.position.set(-0.25, 0.6, 0); legL.castShadow = true;
-pitcher.add(legL); addOutline(legL);
-const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.9, 4, 8), pantsMat);
-legR.position.set(0.25, 0.6, 0); legR.castShadow = true;
-pitcher.add(legR); addOutline(legR);
-// 头
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), skinMat);
-head.position.y = 2.35; head.castShadow = true;
-pitcher.add(head); addOutline(head);
-// 帽子
-const cap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
-cap.position.y = 2.42;
-pitcher.add(cap); addOutline(cap);
-const brim = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.3), capMat);
-brim.position.set(0, 2.32, 0.25);
-pitcher.add(brim);
-// 手臂（用于投球动画）
-const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.8, 4, 8), jerseyMat);
-armR.geometry.translate(0, -0.4, 0);
-armR.position.set(0.5, 1.95, 0);
-armR.castShadow = true;
-pitcher.add(armR); addOutline(armR);
-const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.8, 4, 8), jerseyMat);
-armL.geometry.translate(0, -0.4, 0);
-armL.position.set(-0.5, 1.95, 0);
-pitcher.add(armL); addOutline(armL);
-
-/* ---------- 打者（背影） ---------- */
-const batter = new THREE.Group();
-batter.position.set(1.9, 0, 3.4);   // 更靠右、更靠后，避免挡住中路判定环
-batter.scale.setScalar(0.7);         // 整体缩小 30%
+// —— 打者 —— 背对摄像机（facingBack: true），有背号
+const batterRig = buildPlayer({ facingBack: true, jerseyNumber: true });
+const batter = batterRig.group;
+const B = batterRig.parts;
+batter.position.set(1.9, 0, 3.4);
+batter.scale.setScalar(0.7);
 scene.add(batter);
-const batterJersey = new THREE.MeshToonMaterial({ color: 0x1565c0 });
-const bBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.0, 4, 8), batterJersey);
-bBody.position.y = 1.5; bBody.castShadow = true;
-batter.add(bBody); addOutline(bBody);
-const bHead = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), skinMat);
-bHead.position.y = 2.25; batter.add(bHead); addOutline(bHead);
-const bCap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12, 0, Math.PI*2, 0, Math.PI/2),
-  new THREE.MeshToonMaterial({ color: 0x1565c0 }));
-bCap.position.y = 2.3; batter.add(bCap); addOutline(bCap);
-const bLegL = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.9, 4, 8), pantsMat);
-bLegL.position.set(-0.23, 0.55, 0); bLegL.castShadow = true; batter.add(bLegL); addOutline(bLegL);
-const bLegR = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.9, 4, 8), pantsMat);
-bLegR.position.set(0.23, 0.55, 0); bLegR.castShadow = true; batter.add(bLegR); addOutline(bLegR);
 
-/* ---------- 球棒 ---------- */
-const batPivot = new THREE.Group(); // 旋转原点 = 握把
-batPivot.position.set(1.3, 1.25, 3.1); // 跟随缩小后的打者
-batPivot.scale.setScalar(0.8);
+// 打者让他转个身朝向投手（-Z 方向看）—— 其实 facingBack=true 已经把背号放在 -z 了
+batter.rotation.y = 0; // 默认就是背对我们
+
+// 动画别名
+const bBody = B.torso;     // 扭腰 → 转整个 torso（含腿）
+const bHead = B.head;
+const bCap  = B.cap;
+const bLegL = B.hipL;
+const bLegR = B.hipR;
+
+/* ---------- 球棒（钢制）---------- */
+// 坐标系：
+//   batPivot —— 打者手握位置，绕 Y 轴旋转 = 水平挥棒（钟表指针绕轴扫）
+//   batTilt  —— 内层容器，负责"棒身倾斜姿态"（让球棒水平伸出 / 略仰）
+//   几何上 pivot 是握把根部，+Y 方向是棒头
+const batPivot = new THREE.Group();
+batPivot.position.set(1.55, 1.15, 3.1);
+batPivot.scale.setScalar(0.85);
 scene.add(batPivot);
+const batTilt = new THREE.Group();
+batPivot.add(batTilt);
 
-const batMat = new THREE.MeshToonMaterial({ color: 0xe6b97a });
-const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 1.1, 16), batMat);
-bat.geometry.translate(0, 0.55, 0);
+// 黑色握把（y: 0 ~ 0.3 手握处）
+const grip = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.06, 0.06, 0.3, 16),
+  new THREE.MeshToonMaterial({ color: 0x1a1a1a })
+);
+grip.position.y = 0.15;
+batTilt.add(grip); addOutline(grip, 1.06);
+// 握把底端圆球（手掌下方）
+const gripCap = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.07, 0.07, 0.04, 12),
+  new THREE.MeshToonMaterial({ color: 0x111 })
+);
+gripCap.position.y = -0.01;
+batTilt.add(gripCap);
+
+// 钢制棒身（y: 0.3 → 1.15，从细到粗，棒头在远端）
+const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.095, 0.85, 20), steelMat);
+bat.position.y = 0.725;
 bat.castShadow = true;
-batPivot.add(bat); addOutline(bat);
-// 握把缠带
-const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.25, 12), new THREE.MeshToonMaterial({ color: 0x111 }));
-grip.position.y = 0.1;
-batPivot.add(grip);
+batTilt.add(bat); addOutline(bat);
+// 棒头亮帽（最远端，y=1.17）
+const batTip = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.098, 0.05, 16), steelTipMat);
+batTip.position.y = 1.17;
+batTilt.add(batTip);
+// 品牌 logo
+const batLogo = new THREE.Mesh(
+  new THREE.BoxGeometry(0.12, 0.04, 0.01),
+  new THREE.MeshToonMaterial({ color: 0x111 })
+);
+batLogo.position.set(0, 0.7, 0.1);
+batTilt.add(batLogo);
 
-// 初始姿势：右打者举棒于右肩后
-// 几何：球棒默认沿 +Y 延伸。想让棒头指向"右后上方"：
-//   - 先绕 X 倾斜，让棒头向后（+Z）倒
-//   - 再绕 Z 轴倾斜，让棒头偏向右外侧
-const BAT_REST  = { x:  0.75, y:  0.55, z: -0.35 };  // 举棒：偏后、偏右、仰起
-const BAT_SWING = { x: -0.35, y: -1.25, z:  0.15 };  // 挥击：棒头水平扫向前左方
-batPivot.rotation.set(BAT_REST.x, BAT_REST.y, BAT_REST.z);
+// 预先倾斜姿态：让棒身从"竖直 +Y"变成近似水平（躺平朝前）
+// 绕 Z 轴旋转 -π/2 = 棒身从竖直倒成沿 +X 方向水平
+// 再绕 Y 轴稍微一点偏移，让棒头略朝前（-Z）
+batTilt.rotation.z = -Math.PI / 2 + 0.05;  // 近似水平，棒头略上翘 5°
+batTilt.rotation.y = 0;
+
+// 右打者挥棒：batPivot 绕 Y 轴转，带着水平棒身画弧
+// batTilt 让棒身从竖直变水平朝 +X，所以 rotation.y=0 时棒头在正右方
+// 初始位置相对 v29 翻转 180°（π），让棒头指向身体另一侧：
+// REST  +0.8+π → 棒头在左后方
+// SWING -2.0+π → 棒头扫到右前方
+const BAT_REST_Y  =  0.8 + Math.PI;
+const BAT_SWING_Y = -2.0 + Math.PI;
+batPivot.rotation.y = BAT_REST_Y;
+
+const BAT_REST  = { x: 0, y: BAT_REST_Y,  z: 0 };
+const BAT_SWING = { x: 0, y: BAT_SWING_Y, z: 0 };
 
 /* ---------- 棒球池 ---------- */
 const ballMat = new THREE.MeshToonMaterial({ color: 0xffffff });
@@ -2473,14 +2802,37 @@ function rebuildLaneKeys() {
     el.dataset.lane = i;
     el.innerHTML = `<div class="k">${mode.labels[i]}</div><div class="p">${mode.parts[i]}</div>`;
     el.style.pointerEvents = 'auto';
-    el.addEventListener('pointerdown', () => {
+    el.style.touchAction = 'none';
+    el.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
       if (!state.running) return;
       triggerSwing(i);
     });
+    // iOS 上 pointerdown 可能不触发一些默认抑制，再加一层
+    el.addEventListener('touchstart', (ev) => {
+      ev.preventDefault();
+      if (!state.running) return;
+      triggerSwing(i);
+    }, { passive: false });
     lanesContainer.appendChild(el);
   }
 }
 rebuildLaneKeys();
+
+// 全局禁止双击缩放 / 双指缩放 / 上下滑动
+document.addEventListener('gesturestart',  e => e.preventDefault());
+document.addEventListener('gesturechange', e => e.preventDefault());
+document.addEventListener('gestureend',    e => e.preventDefault());
+document.addEventListener('dblclick',      e => e.preventDefault());
+let lastTouchEnd = 0;
+document.addEventListener('touchend', (e) => {
+  const now = Date.now();
+  if (now - lastTouchEnd <= 300) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
 
 /* ---------- 主循环 ---------- */
 const clock = new THREE.Clock();
@@ -2618,35 +2970,76 @@ function animate() {
     r.scale.set(s, s, 1);
   }
 
-  // 球棒动画
+  // 球棒动画：绕 Y 轴水平扫
   if (swing.active) {
     const st = (now - swing.startTime) / SWING_DURATION;
     const maxLaneAbs = Math.max(...LANE_X.map(Math.abs)) || 1;
-    const laneOffset = LANE_X[swing.lane] / maxLaneAbs; // 归一化 -1..1
-    const BAT_BASE_X = 1.3;
+    const laneOffset = LANE_X[swing.lane] / maxLaneAbs;
+    const BAT_BASE_X = 1.55;
     if (st >= 1) {
       swing.active = false;
-      batPivot.rotation.set(BAT_REST.x, BAT_REST.y, BAT_REST.z);
+      batPivot.rotation.y = BAT_REST_Y;
       batPivot.position.x = BAT_BASE_X + laneOffset * 0.45;
     } else {
       // 0..0.5 快速挥出，0.5..1 收回
       const f = st < 0.5 ? (st / 0.5) : 1 - (st - 0.5) / 0.5;
-      batPivot.rotation.x = THREE.MathUtils.lerp(BAT_REST.x, BAT_SWING.x, f);
-      batPivot.rotation.y = THREE.MathUtils.lerp(BAT_REST.y, BAT_SWING.y, f);
-      batPivot.rotation.z = THREE.MathUtils.lerp(BAT_REST.z, BAT_SWING.z, f);
+      batPivot.rotation.y = THREE.MathUtils.lerp(BAT_REST_Y, BAT_SWING_Y, f);
       batPivot.position.x = BAT_BASE_X + laneOffset * 0.45 * f;
     }
   }
 
-  // 投手投球动画（armR 上下挥）
+  // ============ 投手：投球动作 + 呼吸 ============
   const sinceThrow = now - pitcherAnim.throwAt;
-  if (sinceThrow >= 0 && sinceThrow < 0.6) {
-    const f = sinceThrow / 0.6;
-    armR.rotation.x = Math.sin(f * Math.PI) * -1.8; // 向前甩
-    pitcher.position.z = PITCHER_Z + Math.sin(f * Math.PI) * 0.3;
+  if (sinceThrow >= 0 && sinceThrow < 0.55) {
+    const f = sinceThrow / 0.55;
+    const bell = Math.sin(f * Math.PI);
+    // 投球手臂：从身后 +1.6（伸到后方）→ 甩到前方 -1.8，画一整个弧
+    armR.rotation.x = THREE.MathUtils.lerp(1.6, -1.8, f);
+    // 另一只手反向平衡
+    armL.rotation.x = THREE.MathUtils.lerp(-0.3, 0.8, f) * (f < 0.5 ? 1 : 1.2);
+    // 身体前倾
+    body.rotation.x = bell * 0.35;
+    head.rotation.x = bell * 0.2;
+    // 整个人前冲 + 重心起伏
+    pitcher.position.z = PITCHER_Z + bell * 0.6;
+    pitcher.position.y = bell * 0.15;
+    // 抬膝（左腿前踏）
+    legL.rotation.x = -bell * 0.9;
+    legL.position.z = bell * 0.4;
+    legR.rotation.x = bell * 0.3;
   } else {
-    armR.rotation.x = 0.3;
+    // 静态：呼吸 + 手臂轻微晃动 + 脚底弹跳
+    armR.rotation.x = 0.3 + Math.sin(now * 4) * 0.1;
+    armL.rotation.x = -0.3 + Math.sin(now * 4 + Math.PI) * 0.1;
+    body.rotation.x = Math.sin(now * 2) * 0.02;
+    head.rotation.x = 0;
     pitcher.position.z = PITCHER_Z;
+    pitcher.position.y = Math.abs(Math.sin(now * 3)) * 0.05;
+    legL.rotation.x = 0; legL.position.z = 0;
+    legR.rotation.x = 0;
+  }
+
+  // ============ 打者：挥棒动作 + 待机弹动 ============
+  if (swing.active) {
+    const st = (now - swing.startTime) / SWING_DURATION;
+    const f = Math.min(st, 1);
+    const bell = Math.sin(f * Math.PI);
+    bBody.rotation.y = bell * -0.9;
+    batter.position.y = -bell * 0.25;
+    batter.position.z = 3.4 + bell * 0.35;
+    bHead.rotation.y = bell * -0.5;
+    bLegL.rotation.x = -bell * 0.4;
+    bLegR.rotation.x =  bell * 0.25;
+    bCap.rotation.y = bell * -0.5;
+  } else {
+    // 待机：弹动 + 呼吸
+    batter.position.y = Math.abs(Math.sin(now * 3.2)) * 0.06;
+    batter.position.z = 3.4;
+    bBody.rotation.y = Math.sin(now * 1.8) * 0.05;
+    bHead.rotation.y = 0;
+    bCap.rotation.y = 0;
+    bLegL.rotation.x = 0;
+    bLegR.rotation.x = 0;
   }
 
   // 命中飞出的球（重力）
@@ -2684,8 +3077,9 @@ function animate() {
     }
   }
 
-  // 相机极轻微呼吸
-  camera.position.y = 3.4 + Math.sin(now * 1.2) * 0.04;
+  // 相机极轻微呼吸（以当前基准高度为中心）
+  const baseY = (W() / H() < 0.9) ? 4.2 : 3.4;
+  camera.position.y = baseY + Math.sin(now * 1.2) * 0.04;
   camera.lookAt(0, 2, -10);
 
   // 云朵轻微漂浮 + 面向相机
