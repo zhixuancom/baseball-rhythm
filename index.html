@@ -1,0 +1,3085 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Home Run Beat · 棒球少年</title>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Bungee&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #fff7d6;
+    font-family: "Zen Kaku Gothic New", -apple-system, "PingFang SC", "Segoe UI", sans-serif;
+    color: #1a1a1a;
+    user-select: none;
+  }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  /* 漫画集中线背景（击打瞬间显现） */
+  .speed-lines {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    opacity: 0;
+    transition: opacity .12s ease;
+    background:
+      repeating-conic-gradient(
+        from 0deg at 50% 55%,
+        rgba(0,0,0,0.75) 0deg,
+        rgba(0,0,0,0.75) 1deg,
+        transparent 1deg,
+        transparent 6deg
+      );
+    mask-image: radial-gradient(circle at 50% 55%, transparent 22%, black 60%);
+    -webkit-mask-image: radial-gradient(circle at 50% 55%, transparent 22%, black 60%);
+  }
+  .speed-lines.show { opacity: 0.55; animation: speedFlash .5s ease; }
+  @keyframes speedFlash {
+    0% { opacity: 0; }
+    30% { opacity: 0.7; }
+    100% { opacity: 0; }
+  }
+
+  /* 大号连击显示（屏幕左中） */
+  .big-combo {
+    position: fixed;
+    left: 5%;
+    top: 45%;
+    transform: translateY(-50%) rotate(-8deg);
+    font-family: "Bangers", cursive;
+    pointer-events: none;
+    z-index: 11;
+    opacity: 0;
+    transition: opacity .3s ease;
+    text-align: center;
+  }
+  .big-combo.on { opacity: 1; }
+  .big-combo .num {
+    display: block;
+    font-size: 128px;
+    line-height: 0.95;
+    color: #ffeb3b;
+    -webkit-text-stroke: 5px #111;
+    text-shadow:
+      6px 6px 0 #111,
+      10px 10px 0 #e53935;
+    letter-spacing: 2px;
+  }
+  .big-combo .label {
+    display: block;
+    font-size: 26px;
+    letter-spacing: 6px;
+    color: #fff;
+    -webkit-text-stroke: 3px #111;
+    text-shadow: 4px 4px 0 #111;
+    margin-top: 4px;
+  }
+  .big-combo .num.bump { animation: comboBump .35s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes comboBump {
+    0%   { transform: scale(1); }
+    30%  { transform: scale(1.35) rotate(-4deg); }
+    60%  { transform: scale(0.95) rotate(2deg); }
+    100% { transform: scale(1); }
+  }
+  .big-combo.break .num { animation: comboBreak .6s ease forwards; }
+  @keyframes comboBreak {
+    0%   { transform: scale(1) rotate(0); opacity: 1; filter: none; }
+    30%  { transform: scale(1.4) rotate(10deg); opacity: 1; filter: hue-rotate(0deg); }
+    100% { transform: scale(2.2) rotate(-25deg); opacity: 0; filter: blur(4px) grayscale(1); }
+  }
+  /* 段位不同颜色 */
+  .big-combo.tier-1 .num { color: #ffeb3b; text-shadow: 6px 6px 0 #111, 10px 10px 0 #e53935; }
+  .big-combo.tier-2 .num { color: #ff9800; text-shadow: 6px 6px 0 #111, 10px 10px 0 #e53935; }
+  .big-combo.tier-3 .num { color: #ef5350; text-shadow: 6px 6px 0 #111, 10px 10px 0 #ffca28; }
+  .big-combo.tier-4 .num { color: #ab47bc; text-shadow: 6px 6px 0 #111, 10px 10px 0 #ffca28; }
+  .big-combo.tier-5 .num { color: #fff; text-shadow: 6px 6px 0 #111, 10px 10px 0 #ab47bc, 18px 18px 0 #ffca28; }
+
+  /* 火焰球·连打提示 */
+  .smash-prompt {
+    position: fixed;
+    left: 50%; top: 40%;
+    transform: translate(-50%, -50%) rotate(-4deg);
+    font-family: "Bangers", cursive;
+    font-size: 54px; letter-spacing: 4px;
+    color: #fff;
+    -webkit-text-stroke: 4px #111;
+    text-shadow: 5px 5px 0 #e53935, 9px 9px 0 #111;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 12;
+    text-align: center;
+    transition: opacity .12s ease;
+  }
+  .smash-prompt.on { opacity: 1; animation: smashPulse .32s ease infinite alternate; }
+  @keyframes smashPulse {
+    from { transform: translate(-50%, -50%) rotate(-6deg) scale(1); }
+    to   { transform: translate(-50%, -50%) rotate(-2deg) scale(1.1); }
+  }
+  .smash-prompt .hp {
+    display: block;
+    font-size: 22px;
+    letter-spacing: 3px;
+    margin-top: 8px;
+    color: #ffeb3b;
+    -webkit-text-stroke: 2px #111;
+    text-shadow: 3px 3px 0 #111;
+  }
+  .smash-prompt .key {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 4px 14px;
+    font-size: 28px;
+    background: #ffeb3b;
+    color: #111;
+    border: 3px solid #111;
+    border-radius: 8px;
+    box-shadow: 4px 4px 0 #111;
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+  }
+
+  /* 屏幕微震（击碎瞬间） */
+  @keyframes screenShake {
+    0%,100% { transform: translate(0,0); }
+    20% { transform: translate(-6px, 4px); }
+    40% { transform: translate(5px, -3px); }
+    60% { transform: translate(-4px, -5px); }
+    80% { transform: translate(4px, 3px); }
+  }
+  body.shake { animation: screenShake .28s; }
+
+  /* ================ 连击 20+ 燃烧模式 ================ */
+  .fire-mode {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 8;
+    opacity: 0;
+    transition: opacity .3s ease;
+    background:
+      radial-gradient(circle at 50% 50%, transparent 45%, rgba(255, 87, 34, 0.22) 75%, rgba(183, 28, 28, 0.35) 100%),
+      repeating-linear-gradient(
+        0deg,
+        transparent 0px,
+        transparent 4px,
+        rgba(255, 193, 7, 0.08) 4px,
+        rgba(255, 193, 7, 0.08) 8px
+      );
+    mix-blend-mode: screen;
+  }
+  .fire-mode.on { opacity: 1; animation: fireModeBreathe 0.8s ease-in-out infinite alternate; }
+  @keyframes fireModeBreathe {
+    from { filter: brightness(1) saturate(1); }
+    to   { filter: brightness(1.25) saturate(1.3); }
+  }
+  .fire-mode::before {
+    content: ""; position: absolute; inset: 0;
+    box-shadow:
+      inset 0 0 60px 10px rgba(255, 112, 0, 0.55),
+      inset 0 0 140px 30px rgba(183, 28, 28, 0.45);
+    animation: fireFlicker 0.18s steps(2) infinite;
+  }
+  @keyframes fireFlicker {
+    0%   { opacity: 0.85; transform: scale(1);    }
+    100% { opacity: 1;    transform: scale(1.008); }
+  }
+
+  /* 连击数字进入燃烧形态 */
+  .big-combo.burning .num {
+    animation: comboBurn 0.4s ease-in-out infinite alternate, bigBumpRepeat 0.12s steps(2) infinite;
+    color: #fff !important;
+    -webkit-text-stroke: 5px #8b0000 !important;
+    text-shadow:
+      0 -4px 0 #ffeb3b,
+      0 -10px 14px #ff6f00,
+      0 -20px 28px #ff1744,
+      6px 6px 0 #111,
+      0 0 40px rgba(255, 152, 0, 0.85) !important;
+  }
+  @keyframes comboBurn {
+    from { filter: brightness(1)    drop-shadow(0 -8px 18px #ff6f00); }
+    to   { filter: brightness(1.35) drop-shadow(0 -14px 26px #ff3d00); }
+  }
+  @keyframes bigBumpRepeat {
+    0%   { transform: translate(0,0)     rotate(0deg); }
+    50%  { transform: translate(1px,-1px) rotate(-0.5deg); }
+    100% { transform: translate(-1px,1px) rotate(0.5deg); }
+  }
+  .big-combo.burning .label {
+    color: #ffca28 !important;
+    text-shadow: 3px 3px 0 #8b0000, 0 0 12px #ff6f00 !important;
+  }
+  /* 数字上方冒出的火焰粒子 */
+  .big-combo.burning::before {
+    content: "🔥";
+    position: absolute;
+    left: 50%; top: -50px;
+    transform: translateX(-50%) scale(1.6);
+    font-size: 34px;
+    animation: floatFlame 1s ease-in infinite;
+    filter: drop-shadow(0 0 8px #ff9800);
+  }
+  .big-combo.burning::after {
+    content: "🔥🔥";
+    position: absolute;
+    left: 50%; top: -80px;
+    transform: translateX(-50%) scale(1.2);
+    font-size: 26px;
+    opacity: 0.85;
+    animation: floatFlame 0.7s ease-in infinite 0.25s;
+    filter: drop-shadow(0 0 8px #ff5722);
+  }
+  @keyframes floatFlame {
+    0%   { transform: translate(-50%, 30px) scale(.7); opacity: 0; }
+    20%  { opacity: 1; }
+    100% { transform: translate(-50%, -60px) scale(1.3); opacity: 0; }
+  }
+
+  /* ================ 开局倒计时 ================ */
+  .countdown {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 22;
+    display: none;
+  }
+  .countdown.on { display: block; }
+  .countdown-text {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    font-family: "Bangers", cursive;
+    font-size: 220px;
+    line-height: 1;
+    color: #ffeb3b;
+    -webkit-text-stroke: 8px #111;
+    text-shadow: 12px 12px 0 #111, 0 0 50px rgba(255,235,59,.7);
+    animation: countPop 0.95s cubic-bezier(.2,1.4,.4,1) forwards;
+  }
+  .countdown-text.ready { color: #ff6f00; font-size: 160px; letter-spacing: 6px; }
+  .countdown-text.go    { color: #4caf50; font-size: 280px; letter-spacing: 8px; text-shadow: 14px 14px 0 #111, 0 0 80px rgba(76,175,80,.9); }
+  @keyframes countPop {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-12deg); }
+    30%  { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(-3deg); }
+    75%  { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(-3deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.6) rotate(8deg); }
+  }
+
+  /* ================ 结算演出层 ================ */
+  .show-stage {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 25;
+    display: none;
+  }
+  .show-stage.on { display: block; }
+  /* 中央巨大评级字 */
+  .rank-letter {
+    position: absolute;
+    left: 50%; top: 32%;
+    transform: translate(-50%, -50%) rotate(-8deg) scale(0.2);
+    font-family: "Bangers", cursive;
+    font-size: 240px;
+    line-height: 1;
+    -webkit-text-stroke: 8px #111;
+    text-shadow: 12px 12px 0 #111, 0 0 60px rgba(255,255,255,.6);
+    opacity: 0;
+    animation: rankIn 1.4s cubic-bezier(.2,1.6,.4,1) forwards;
+  }
+  @keyframes rankIn {
+    0%   { opacity: 0; transform: translate(-50%, -50%) rotate(-180deg) scale(0.1); }
+    35%  { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg)   scale(1.4); }
+    55%  { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg)   scale(1.0); }
+    100% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg)   scale(1.05); }
+  }
+  .rank-letter.s { color: #ffeb3b; }
+  .rank-letter.a { color: #ff6f00; }
+  .rank-letter.b { color: #4fc3f7; }
+  .rank-letter.c { color: #9e9e9e; }
+
+  /* 啦啦队（S 级） */
+  .cheer-team {
+    position: absolute;
+    left: 0; right: 0; bottom: 8%;
+    display: flex; justify-content: center;
+    gap: 24px;
+    pointer-events: none;
+  }
+  .cheer-girl {
+    font-size: 90px;
+    line-height: 1;
+    transform-origin: 50% 80%;
+    filter: drop-shadow(2px 4px 0 rgba(0,0,0,.3));
+  }
+  .cheer-girl.dance { animation: cheerDance 0.6s ease-in-out infinite alternate; }
+  @keyframes cheerDance {
+    from { transform: translateY(0)    rotate(-12deg) scale(1); }
+    to   { transform: translateY(-30px) rotate(12deg)  scale(1.05); }
+  }
+  /* 让每个啦啦队员错相 */
+  .cheer-girl:nth-child(1) { animation-delay: 0s; }
+  .cheer-girl:nth-child(2) { animation-delay: .15s; }
+  .cheer-girl:nth-child(3) { animation-delay: .30s; }
+  .cheer-girl:nth-child(4) { animation-delay: .45s; }
+  .cheer-girl:nth-child(5) { animation-delay: .60s; }
+
+  /* 烟花 (S/A) */
+  .firework {
+    position: absolute;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: fwExplode 1.3s ease-out forwards;
+  }
+  @keyframes fwExplode {
+    0%   { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; }
+  }
+
+  /* 哭泣（B/C） */
+  .crybaby {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 180px;
+    line-height: 1;
+    animation: cryShake 0.55s ease-in-out infinite alternate;
+    filter: drop-shadow(2px 4px 0 rgba(0,0,0,.4));
+  }
+  @keyframes cryShake {
+    from { transform: translate(-52%, -50%) rotate(-4deg); }
+    to   { transform: translate(-48%, -48%) rotate(4deg); }
+  }
+  .tear-drop {
+    position: absolute;
+    font-size: 48px;
+    pointer-events: none;
+    animation: tearFall 1.6s linear forwards;
+  }
+  @keyframes tearFall {
+    0%   { transform: translateY(0)    scale(.6); opacity: 1; }
+    100% { transform: translateY(420px) scale(1.2); opacity: 0; }
+  }
+
+  /* ================ 35 连击 INFERNO tier 2 ================ */
+  .fire-mode.inferno {
+    background:
+      radial-gradient(circle at 50% 50%, transparent 25%, rgba(255, 87, 34, 0.4) 55%, rgba(136, 14, 79, 0.6) 100%),
+      repeating-linear-gradient(
+        45deg,
+        transparent 0px,
+        transparent 3px,
+        rgba(255, 235, 59, 0.18) 3px,
+        rgba(255, 235, 59, 0.18) 6px
+      );
+    animation: infernoBreathe 0.32s ease-in-out infinite alternate !important;
+  }
+  @keyframes infernoBreathe {
+    from { filter: brightness(1.1)  saturate(1.4) hue-rotate(0deg); }
+    to   { filter: brightness(1.6)  saturate(2.2) hue-rotate(-14deg); }
+  }
+  .fire-mode.inferno::before {
+    box-shadow:
+      inset 0 0 100px 24px rgba(255, 61, 0, 0.9),
+      inset 0 0 240px 70px rgba(183, 28, 28, 0.75),
+      inset 0 0 400px 140px rgba(136, 14, 79, 0.5) !important;
+    animation: infernoFlicker 0.08s steps(2) infinite !important;
+  }
+  @keyframes infernoFlicker {
+    0%   { opacity: 0.9; transform: scale(1);    }
+    100% { opacity: 1;   transform: scale(1.022); }
+  }
+
+  /* 地狱数字 */
+  .big-combo.inferno .num {
+    animation: infernoBurn 0.2s ease-in-out infinite alternate, bigBumpHard 0.06s steps(2) infinite !important;
+    color: #fff !important;
+    -webkit-text-stroke: 6px #4a148c !important;
+    text-shadow:
+      0 -4px 0 #fff59d,
+      0 -14px 18px #ffeb3b,
+      0 -26px 38px #ff6f00,
+      0 -40px 52px #d500f9,
+      8px 8px 0 #111,
+      0 0 70px rgba(255, 61, 0, 1) !important;
+  }
+  @keyframes infernoBurn {
+    from { filter: brightness(1.2) drop-shadow(0 -12px 22px #ff6f00) drop-shadow(0 -20px 36px #d500f9); }
+    to   { filter: brightness(1.8) drop-shadow(0 -22px 40px #ff3d00) drop-shadow(0 -36px 60px #ff1744); }
+  }
+  @keyframes bigBumpHard {
+    0%   { transform: translate(0,0)      rotate(0deg); }
+    25%  { transform: translate(2px,-2px)  rotate(-1deg); }
+    50%  { transform: translate(-2px,2px)  rotate(1.2deg); }
+    75%  { transform: translate(2px,1px)   rotate(-0.6deg); }
+    100% { transform: translate(-1px,-2px) rotate(0.8deg); }
+  }
+  .big-combo.inferno .label {
+    color: #fff176 !important;
+    text-shadow: 3px 3px 0 #4a148c, 0 0 18px #ff3d00 !important;
+  }
+  .big-combo.inferno::before {
+    content: "🔥🔥🔥" !important;
+    top: -60px !important;
+    font-size: 42px !important;
+    animation: floatFlame 0.55s ease-in infinite !important;
+    filter: drop-shadow(0 0 12px #ff3d00) !important;
+  }
+  .big-combo.inferno::after {
+    content: "💥🔥🔥🔥" !important;
+    top: -104px !important;
+    font-size: 34px !important;
+    animation: floatFlame 0.42s ease-in infinite 0.1s !important;
+    filter: drop-shadow(0 0 12px #d500f9) !important;
+  }
+
+  /* HUD */
+  .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .hud-top { position: absolute; top: 20px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 32px; }
+  .panel {
+    background: #fff;
+    border: 4px solid #111;
+    border-radius: 8px;
+    padding: 8px 18px;
+    box-shadow: 5px 5px 0 #111;
+    transform: rotate(-1.5deg);
+  }
+  .panel.right { transform: rotate(1.5deg); }
+  .score { font-family: "Bangers", cursive; font-size: 16px; letter-spacing: 2px; color: #e53935; }
+  .score-value { font-family: "Bangers", cursive; font-size: 34px; color: #111; letter-spacing: 2px; }
+  .combo { text-align: right; }
+  .combo-value { font-family: "Bangers", cursive; font-size: 34px; color: #ff6f00; letter-spacing: 2px; -webkit-text-stroke: 1.5px #111; }
+  .combo-label { font-family: "Bangers", cursive; font-size: 14px; letter-spacing: 3px; color: #111; }
+
+  /* Health */
+  .health { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); width: 360px; }
+  .health-bar {
+    width: 100%; height: 18px;
+    background: #fff;
+    border: 3px solid #111;
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: 3px 3px 0 #111;
+  }
+  .health-fill {
+    height: 100%;
+    background: repeating-linear-gradient(
+      -45deg,
+      #ffca28 0 10px,
+      #ffa000 10px 20px
+    );
+    transition: width .25s ease;
+  }
+  .health-label {
+    font-family: "Bangers", cursive;
+    text-align: center;
+    font-size: 13px;
+    letter-spacing: 3px;
+    margin-top: 4px;
+    color: #111;
+    text-shadow: 1px 1px 0 #fff;
+  }
+
+  /* Judgment popup - manga style */
+  .judge {
+    position: absolute; top: 38%; left: 50%;
+    transform: translate(-50%, -50%) rotate(-6deg);
+    font-family: "Bangers", "Bungee", cursive;
+    font-size: 96px; font-weight: 900;
+    letter-spacing: 4px; opacity: 0;
+    -webkit-text-stroke: 4px #111;
+    text-shadow:
+      6px 6px 0 #111,
+      -2px -2px 0 #fff;
+  }
+  .judge.show { animation: popJudge .7s cubic-bezier(.2,1.4,.5,1) forwards; }
+  @keyframes popJudge {
+    0% { opacity: 0; transform: translate(-50%, -30%) rotate(-20deg) scale(.3); }
+    25% { opacity: 1; transform: translate(-50%, -55%) rotate(-6deg) scale(1.35); }
+    55% { opacity: 1; transform: translate(-50%, -50%) rotate(-6deg) scale(1.0); }
+    100% { opacity: 0; transform: translate(-50%, -70%) rotate(-6deg) scale(0.9); }
+  }
+  .judge.perfect { color: #ffd54f; }
+  .judge.good    { color: #4fc3f7; }
+  .judge.miss    { color: #ef5350; }
+  .judge.homerun { color: #ff6f00; font-size: 108px; }
+
+  /* 漫画气泡：拟声词（カキーン等） */
+  .sfx {
+    position: absolute; top: 30%; left: 50%;
+    transform: translate(-50%, -50%) rotate(-8deg);
+    font-family: "Bangers", cursive;
+    font-size: 72px; letter-spacing: 3px;
+    color: #fff;
+    -webkit-text-stroke: 4px #111;
+    text-shadow: 6px 6px 0 #ff6f00, 10px 10px 0 #111;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .sfx.show { animation: sfxPop .55s cubic-bezier(.2,1.4,.5,1) forwards; }
+  @keyframes sfxPop {
+    0% { opacity: 0; transform: translate(-50%, -10%) rotate(-20deg) scale(.2); }
+    30% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1.4); }
+    100% { opacity: 0; transform: translate(-50%, -80%) rotate(-8deg) scale(1); }
+  }
+
+  /* Lane hint (bottom) */
+  .lanes { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; }
+  .lane-key {
+    width: 68px; padding: 10px 0;
+    text-align: center;
+    border-radius: 10px;
+    background: #fff59d;
+    border: 3px solid #111;
+    box-shadow: 4px 4px 0 #111;
+    font-family: "Bangers", cursive;
+    letter-spacing: 2px;
+    color: #111;
+    transition: transform .08s ease, background .08s ease, box-shadow .08s ease;
+  }
+  .mode-5k .lane-key[data-lane="2"] { width: 120px; }
+  .lane-key .k { font-size: 26px; }
+  .lane-key .p { font-size: 12px; opacity: .7; margin-top: 2px; letter-spacing: 1px; }
+  .lane-key.active {
+    background: #ff6f00;
+    color: #fff;
+    transform: translate(3px,3px);
+    box-shadow: 1px 1px 0 #111;
+  }
+
+  /* Start overlay - manga poster */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(circle at 50% 50%, #fff7c9 0%, #ffd54f 60%, #ff9800 100%);
+  }
+  .overlay::before {
+    /* 集中线 */
+    content: ""; position: absolute; inset: 0;
+    background:
+      repeating-conic-gradient(
+        from 0deg at 50% 50%,
+        rgba(0,0,0,0.35) 0deg,
+        rgba(0,0,0,0.35) 1.2deg,
+        transparent 1.2deg,
+        transparent 6deg
+      );
+    mask-image: radial-gradient(circle at 50% 50%, transparent 18%, black 55%);
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 18%, black 55%);
+    pointer-events: none;
+  }
+  .overlay.hide { display: none; }
+  .card {
+    position: relative; z-index: 1;
+    text-align: center;
+    padding: 40px 56px;
+    border-radius: 14px;
+    background: #fff;
+    border: 5px solid #111;
+    box-shadow: 10px 10px 0 #111;
+    max-width: 540px;
+    transform: rotate(-2deg);
+  }
+  .card h1 {
+    font-family: "Bangers", cursive;
+    font-size: 68px; letter-spacing: 3px;
+    margin-bottom: 4px;
+    color: #e53935;
+    -webkit-text-stroke: 3px #111;
+    text-shadow: 6px 6px 0 #111, 10px 10px 0 #ffd54f;
+    line-height: 1;
+  }
+  .card .sub {
+    font-family: "Bangers", cursive;
+    font-size: 18px; letter-spacing: 4px;
+    color: #111;
+    margin-bottom: 20px;
+  }
+  .rules {
+    text-align: left;
+    font-size: 14px; line-height: 1.9;
+    margin: 18px 0;
+    padding: 16px;
+    background: #fffde7;
+    border: 3px dashed #111;
+    border-radius: 8px;
+    color: #111;
+  }
+  .rules kbd {
+    background: #fff;
+    border: 2px solid #111;
+    border-radius: 4px;
+    padding: 1px 8px;
+    font-family: "Bangers", monospace;
+    box-shadow: 2px 2px 0 #111;
+    font-size: 14px;
+  }
+  .rules b { color: #e53935; }
+  .btn {
+    pointer-events: auto;
+    display: inline-block;
+    padding: 14px 44px;
+    background: #e53935;
+    color: #fff;
+    border: 4px solid #111;
+    border-radius: 999px;
+    font-family: "Bangers", cursive;
+    font-size: 22px; letter-spacing: 5px;
+    cursor: pointer;
+    box-shadow: 6px 6px 0 #111;
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .btn:hover { background: #ff6f00; }
+  .btn:active { transform: translate(4px,4px); box-shadow: 2px 2px 0 #111; }
+
+  .result-line { font-size: 16px; margin: 6px 0; font-family: "Bangers", cursive; letter-spacing: 2px; }
+  .result-line b { color: #e53935; }
+
+  /* 难度选择按钮组 */
+  .difficulty {
+    display: flex; gap: 10px; justify-content: center;
+    margin: 14px 0 18px;
+    flex-wrap: wrap;
+  }
+  .diff-btn {
+    pointer-events: auto;
+    padding: 10px 16px;
+    background: #fffde7;
+    border: 3px solid #111;
+    box-shadow: 4px 4px 0 #111;
+    border-radius: 8px;
+    font-family: "Bangers", cursive;
+    font-size: 18px; letter-spacing: 2px;
+    color: #111;
+    cursor: pointer;
+    transition: transform .08s ease, background .1s ease, box-shadow .08s ease;
+    min-width: 118px;
+  }
+  .diff-btn small {
+    display: block; font-size: 11px;
+    letter-spacing: 1px; opacity: .75;
+    margin-top: 2px;
+    font-family: "Zen Kaku Gothic New", sans-serif;
+    font-weight: 700;
+  }
+  .diff-btn:hover { background: #fff176; }
+  .diff-btn.sel {
+    background: #e53935;
+    color: #fff;
+    transform: translate(2px,2px);
+    box-shadow: 2px 2px 0 #111;
+  }
+  .diff-btn.sel[data-diff="2"] { background: #ff6f00; }
+  .diff-btn.sel[data-diff="3"] { background: #6a1b9a; }
+  .diff-btn.sel small { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="speed-lines" id="speedLines"></div>
+<div class="fire-mode" id="fireMode"></div>
+<div class="sfx" id="sfx"></div>
+<div class="show-stage" id="showStage"></div>
+<div class="countdown" id="countdown"></div>
+
+<div class="hud">
+  <div class="hud-top">
+    <div class="panel">
+      <div class="score">SCORE</div>
+      <div class="score-value" id="scoreVal">0</div>
+    </div>
+    <div class="panel right combo">
+      <div class="combo-label">COMBO</div>
+      <div class="combo-value" id="comboVal">0</div>
+    </div>
+  </div>
+
+  <div class="health">
+    <div class="health-bar"><div class="health-fill" id="healthFill" style="width:100%"></div></div>
+    <div class="health-label">STAMINA</div>
+  </div>
+
+  <div class="judge" id="judge"></div>
+
+  <div class="big-combo" id="bigCombo">
+    <span class="num" id="bigComboNum">0</span>
+    <span class="label">COMBO!!</span>
+  </div>
+
+  <div class="smash-prompt" id="smashPrompt">
+    <span>MASH!!</span>
+    <span class="hp" id="smashHp">♥ ♥ ♥ ♥ ♥ ♥ ♥ ♥</span>
+    <span class="key" id="smashKey">SPACE</span>
+  </div>
+
+  <div class="lanes" id="lanes"></div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h1>HOME RUN BEAT!!</h1>
+    <div class="sub">全力少年・棒球音游</div>
+    <div class="rules">
+      · BGM <b>贝多芬病毒</b>・D 小调 144 BPM ≈ 53 秒<br/>
+      · 可选 <b>4K / 5K / 6K</b> 轨道模式<br/>
+      · 按下对应键击打飞来的棒球<br/>
+      · 精准命中 <b>PERFECT!!</b>，略偏 <b style="color:#4fc3f7">GOOD</b><br/>
+      · <b style="color:#e53935">🔥 火焰球</b> 进入判定框后疯狂按对应键击碎！<br/>
+      · 体力归零 = GAME OVER！撑到终场就是 <b>HOME RUN!</b>
+    </div>
+    <div class="difficulty" id="difficulty">
+      <button class="diff-btn sel" data-diff="1">EASY<small>四分音符</small></button>
+      <button class="diff-btn" data-diff="2">NORMAL<small>八分・同轨连珠</small></button>
+      <button class="diff-btn" data-diff="3">HARD<small>十六分跑动</small></button>
+    </div>
+    <div class="difficulty" id="modeSel">
+      <button class="diff-btn sel" data-mode="4">4K<small>DFJK</small></button>
+      <button class="diff-btn" data-mode="5">5K<small>DF␣JK</small></button>
+      <button class="diff-btn" data-mode="6">6K<small>SDFJKL</small></button>
+    </div>
+    <button class="btn" id="startBtn">PLAY BALL!</button>
+    <div class="sub" style="margin-top:14px;font-size:12px;letter-spacing:2px">建议佩戴耳机 · 燃烧吧，青春！</div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =======================================================
+   HOME RUN BEAT — 3D 棒球音游
+   ======================================================= */
+
+const app = document.getElementById('app');
+const W = () => window.innerWidth;
+const H = () => window.innerHeight;
+
+/* ---------- Three.js 基础 ---------- */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);   // 晴朗白昼天空
+scene.fog = new THREE.Fog(0xbce4ff, 60, 160);   // 远处淡蓝
+
+const camera = new THREE.PerspectiveCamera(62, W() / H(), 0.1, 300);
+camera.position.set(0, 3.4, 7);
+camera.lookAt(0, 2, -10);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(W(), H());
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+app.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = W() / H();
+  camera.updateProjectionMatrix();
+  renderer.setSize(W(), H());
+});
+
+/* ---------- 工具：卡通描边 ---------- */
+function addOutline(mesh, thickness = 1.06, color = 0x111111) {
+  const outlineMat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+  const outline = new THREE.Mesh(mesh.geometry, outlineMat);
+  outline.scale.setScalar(thickness);
+  mesh.add(outline);
+  return outline;
+}
+
+/* ---------- 灯光（卡通风 = 强烈主光 + 白光补）---------- */
+scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+const key = new THREE.DirectionalLight(0xfff2d0, 1.4);
+key.position.set(12, 24, 10);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -30; key.shadow.camera.right = 30;
+key.shadow.camera.top = 30; key.shadow.camera.bottom = -30;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xffffff, 0.4);
+rim.position.set(-8, 6, -10);
+scene.add(rim);
+
+/* 聚光投向打击区（白昼下改成淡橙气氛） */
+const spot = new THREE.SpotLight(0xfff0c0, 0.6, 40, Math.PI / 6, 0.4, 1.0);
+spot.position.set(0, 12, 4);
+spot.target.position.set(0, 1.5, 0);
+scene.add(spot); scene.add(spot.target);
+
+/* ---------- 球场（卡通色块）---------- */
+const dirtMat  = new THREE.MeshToonMaterial({ color: 0xc28b5a });
+const grassMat = new THREE.MeshToonMaterial({ color: 0x7ac043 });
+const whiteMat = new THREE.MeshToonMaterial({ color: 0xffffff });
+
+const field = new THREE.Mesh(new THREE.CircleGeometry(80, 64), grassMat);
+field.rotation.x = -Math.PI / 2;
+field.receiveShadow = true;
+scene.add(field);
+
+// 草地条纹（奇偶深浅）
+const stripeMat = new THREE.MeshToonMaterial({ color: 0x66a82f, transparent: true, opacity: 0.55 });
+for (let i = 0; i < 6; i++) {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(10 + i * 8, 14 + i * 8, 48, 1, 0, Math.PI),
+    stripeMat
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.005 + i * 0.001;
+  if (i % 2 === 0) ring.visible = true;
+  else ring.visible = false;
+  scene.add(ring);
+}
+
+const dirt = new THREE.Mesh(new THREE.CircleGeometry(18, 48), dirtMat);
+dirt.rotation.x = -Math.PI / 2;
+dirt.position.y = 0.01;
+dirt.receiveShadow = true;
+scene.add(dirt);
+
+// 内场边缘白线
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const foul1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 60), lineMat);
+foul1.position.set(-21, 0.03, -30); foul1.rotation.y = Math.PI / 5;
+scene.add(foul1);
+const foul2 = foul1.clone(); foul2.position.x = 21; foul2.rotation.y = -Math.PI / 5;
+scene.add(foul2);
+
+// 本垒板
+const plate = new THREE.Mesh(
+  new THREE.BoxGeometry(1.4, 0.05, 1.4),
+  whiteMat
+);
+plate.position.set(0, 0.03, 1.2);
+plate.receiveShadow = true;
+scene.add(plate);
+
+// 投手丘
+const mound = new THREE.Mesh(
+  new THREE.CylinderGeometry(2.2, 2.8, 0.35, 32),
+  new THREE.MeshToonMaterial({ color: 0xb07a4a })
+);
+mound.position.set(0, 0.175, -18);
+mound.receiveShadow = true;
+scene.add(mound);
+
+// 远景看台
+const stand = new THREE.Mesh(
+  new THREE.TorusGeometry(60, 6, 8, 48, Math.PI),
+  new THREE.MeshToonMaterial({ color: 0xd7d7d7 })
+);
+stand.position.set(0, 3, -30);
+stand.rotation.x = Math.PI / 2;
+scene.add(stand);
+
+// 看台座位颜色条（红蓝黄）
+for (let i = 0; i < 3; i++) {
+  const band = new THREE.Mesh(
+    new THREE.TorusGeometry(58 - i * 1.4, 0.6, 6, 48, Math.PI),
+    new THREE.MeshToonMaterial({ color: [0xef5350, 0x42a5f5, 0xffca28][i] })
+  );
+  band.position.set(0, 2 + i * 1.1, -30);
+  band.rotation.x = Math.PI / 2;
+  scene.add(band);
+}
+
+// 漫画云朵（扁平白云 + 描边）
+function makeCloud(x, y, z, s) {
+  const g = new THREE.Group();
+  const sph = (r, ox, oy) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), whiteMat);
+    m.position.set(ox, oy, 0);
+    addOutline(m, 1.06);
+    return m;
+  };
+  g.add(sph(1.6,  0,   0));
+  g.add(sph(1.2, -1.6, -0.2));
+  g.add(sph(1.3,  1.6, -0.1));
+  g.add(sph(1.0,  0.8,  0.9));
+  g.add(sph(0.9, -0.9,  0.8));
+  g.position.set(x, y, z);
+  g.scale.setScalar(s);
+  // 云朵始终面向相机（用 billboard 小技巧）
+  g.lookAt(camera.position);
+  scene.add(g);
+  return g;
+}
+const clouds = [];
+for (let i = 0; i < 7; i++) {
+  const c = makeCloud(
+    (Math.random() - 0.5) * 120,
+    16 + Math.random() * 10,
+    -50 - Math.random() * 40,
+    1.5 + Math.random() * 1.5
+  );
+  clouds.push(c);
+}
+
+/* ---------- 轨道模式 ---------- */
+// 击打点位置（打者面前）
+const HIT_Z = 0.5;
+const HIT_Y = 1.8;
+const PITCHER_Z = -18;
+const PITCHER_Y = 2.2;
+
+// 模式定义：轨道数 + 键位
+const LANE_MODES = {
+  4: {
+    name: '4K',
+    count: 4,
+    laneX: [-2.25, -0.75, 0.75, 2.25],
+    keys:  ['d', 'f', 'j', 'k'],
+    labels:['D', 'F', 'J', 'K'],
+    parts: ['FAR IN', 'INSIDE', 'OUTSIDE', 'FAR OUT'],
+  },
+  5: {
+    name: '5K',
+    count: 5,
+    laneX: [-2.6, -1.3, 0, 1.3, 2.6],
+    keys:  ['d', 'f', 'space', 'j', 'k'],
+    labels:['D', 'F', '␣', 'J', 'K'],
+    parts: ['FAR IN', 'INSIDE', 'CENTER', 'OUTSIDE', 'FAR OUT'],
+  },
+  6: {
+    name: '6K',
+    count: 6,
+    laneX: [-2.8, -1.7, -0.55, 0.55, 1.7, 2.8],
+    keys:  ['s', 'd', 'f', 'j', 'k', 'l'],
+    labels:['S', 'D', 'F', 'J', 'K', 'L'],
+    parts: ['FARTHEST IN','FAR IN','INSIDE','OUTSIDE','FAR OUT','FARTHEST OUT'],
+  },
+};
+
+let currentMode = 4;
+let LANE_X = LANE_MODES[4].laneX.slice();
+let LANE_COUNT = LANE_X.length;
+
+// 轨道线 & 判定环容器，供切换模式时清理
+const laneLines = [];
+const hitRings = [];
+
+function buildLanes() {
+  // 清除旧的
+  laneLines.forEach(l => scene.remove(l));
+  hitRings.forEach(r => scene.remove(r));
+  laneLines.length = 0;
+  hitRings.length = 0;
+
+  LANE_X = LANE_MODES[currentMode].laneX.slice();
+  LANE_COUNT = LANE_X.length;
+
+  // 轨道指示线
+  for (let i = 0; i < LANE_COUNT; i++) {
+    const g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(LANE_X[i], HIT_Y, HIT_Z),
+      new THREE.Vector3(LANE_X[i] * 0.3, PITCHER_Y, PITCHER_Z),
+    ]);
+    const m = new THREE.LineDashedMaterial({ color: 0x4488aa, dashSize: 0.3, gapSize: 0.3, transparent: true, opacity: 0.25 });
+    const line = new THREE.Line(g, m);
+    line.computeLineDistances();
+    scene.add(line);
+    laneLines.push(line);
+  }
+
+  // 判定环
+  for (let i = 0; i < LANE_COUNT; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.5, 0.06, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff6f00, transparent: true, opacity: 0.85 })
+    );
+    ring.position.set(LANE_X[i], HIT_Y, HIT_Z);
+    const ringOutline = new THREE.Mesh(
+      new THREE.TorusGeometry(0.5, 0.09, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0x111, transparent: true, opacity: 0.9 })
+    );
+    ring.add(ringOutline);
+    ringOutline.position.z = -0.01;
+    scene.add(ring);
+    hitRings.push(ring);
+  }
+}
+buildLanes();
+
+/* ---------- 投手（低模小人 + 卡通描边） ---------- */
+const pitcher = new THREE.Group();
+pitcher.position.set(0, 0, PITCHER_Z);
+scene.add(pitcher);
+
+const jerseyMat = new THREE.MeshToonMaterial({ color: 0xf5f5f5 });
+const pantsMat  = new THREE.MeshToonMaterial({ color: 0x263238 });
+const skinMat   = new THREE.MeshToonMaterial({ color: 0xffd6b3 });
+const capMat    = new THREE.MeshToonMaterial({ color: 0xd32f2f });
+
+// 身体
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.1, 4, 8), jerseyMat);
+body.position.y = 1.55; body.castShadow = true;
+pitcher.add(body); addOutline(body);
+// 腿
+const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.9, 4, 8), pantsMat);
+legL.position.set(-0.25, 0.6, 0); legL.castShadow = true;
+pitcher.add(legL); addOutline(legL);
+const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.9, 4, 8), pantsMat);
+legR.position.set(0.25, 0.6, 0); legR.castShadow = true;
+pitcher.add(legR); addOutline(legR);
+// 头
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), skinMat);
+head.position.y = 2.35; head.castShadow = true;
+pitcher.add(head); addOutline(head);
+// 帽子
+const cap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+cap.position.y = 2.42;
+pitcher.add(cap); addOutline(cap);
+const brim = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.3), capMat);
+brim.position.set(0, 2.32, 0.25);
+pitcher.add(brim);
+// 手臂（用于投球动画）
+const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.8, 4, 8), jerseyMat);
+armR.geometry.translate(0, -0.4, 0);
+armR.position.set(0.5, 1.95, 0);
+armR.castShadow = true;
+pitcher.add(armR); addOutline(armR);
+const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.8, 4, 8), jerseyMat);
+armL.geometry.translate(0, -0.4, 0);
+armL.position.set(-0.5, 1.95, 0);
+pitcher.add(armL); addOutline(armL);
+
+/* ---------- 打者（背影） ---------- */
+const batter = new THREE.Group();
+batter.position.set(1.9, 0, 3.4);   // 更靠右、更靠后，避免挡住中路判定环
+batter.scale.setScalar(0.7);         // 整体缩小 30%
+scene.add(batter);
+const batterJersey = new THREE.MeshToonMaterial({ color: 0x1565c0 });
+const bBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.0, 4, 8), batterJersey);
+bBody.position.y = 1.5; bBody.castShadow = true;
+batter.add(bBody); addOutline(bBody);
+const bHead = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), skinMat);
+bHead.position.y = 2.25; batter.add(bHead); addOutline(bHead);
+const bCap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12, 0, Math.PI*2, 0, Math.PI/2),
+  new THREE.MeshToonMaterial({ color: 0x1565c0 }));
+bCap.position.y = 2.3; batter.add(bCap); addOutline(bCap);
+const bLegL = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.9, 4, 8), pantsMat);
+bLegL.position.set(-0.23, 0.55, 0); bLegL.castShadow = true; batter.add(bLegL); addOutline(bLegL);
+const bLegR = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.9, 4, 8), pantsMat);
+bLegR.position.set(0.23, 0.55, 0); bLegR.castShadow = true; batter.add(bLegR); addOutline(bLegR);
+
+/* ---------- 球棒 ---------- */
+const batPivot = new THREE.Group(); // 旋转原点 = 握把
+batPivot.position.set(1.3, 1.25, 3.1); // 跟随缩小后的打者
+batPivot.scale.setScalar(0.8);
+scene.add(batPivot);
+
+const batMat = new THREE.MeshToonMaterial({ color: 0xe6b97a });
+const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 1.1, 16), batMat);
+bat.geometry.translate(0, 0.55, 0);
+bat.castShadow = true;
+batPivot.add(bat); addOutline(bat);
+// 握把缠带
+const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.25, 12), new THREE.MeshToonMaterial({ color: 0x111 }));
+grip.position.y = 0.1;
+batPivot.add(grip);
+
+// 初始姿势：右打者举棒于右肩后
+// 几何：球棒默认沿 +Y 延伸。想让棒头指向"右后上方"：
+//   - 先绕 X 倾斜，让棒头向后（+Z）倒
+//   - 再绕 Z 轴倾斜，让棒头偏向右外侧
+const BAT_REST  = { x:  0.75, y:  0.55, z: -0.35 };  // 举棒：偏后、偏右、仰起
+const BAT_SWING = { x: -0.35, y: -1.25, z:  0.15 };  // 挥击：棒头水平扫向前左方
+batPivot.rotation.set(BAT_REST.x, BAT_REST.y, BAT_REST.z);
+
+/* ---------- 棒球池 ---------- */
+const ballMat = new THREE.MeshToonMaterial({ color: 0xffffff });
+const seamMat = new THREE.LineBasicMaterial({ color: 0xd32f2f });
+
+function makeBall() {
+  const group = new THREE.Group();
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 20), ballMat);
+  sphere.castShadow = true;
+  group.add(sphere);
+  // 黑描边
+  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x111, side: THREE.BackSide });
+  const outline = new THREE.Mesh(sphere.geometry, outlineMat);
+  outline.scale.setScalar(1.1);
+  group.add(outline);
+  // 两条缝线
+  for (let s = 0; s < 2; s++) {
+    const pts = [];
+    for (let a = 0; a <= 32; a++) {
+      const t = (a / 32) * Math.PI * 2;
+      // 球面上做一条曲线缝合线
+      const x = 0.181 * Math.cos(t);
+      const y = 0.181 * Math.sin(t) * Math.cos(t * 0.5 + s * Math.PI / 2) * 0.5;
+      const z = 0.181 * Math.sin(t) * Math.sin(t * 0.5 + s * Math.PI / 2);
+      pts.push(new THREE.Vector3(x, y, z));
+    }
+    const sg = new THREE.BufferGeometry().setFromPoints(pts);
+    group.add(new THREE.Line(sg, seamMat));
+  }
+  // 拖尾光
+  const trail = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.25 })
+  );
+  group.add(trail);
+  group.userData.trail = trail;
+  return group;
+}
+
+/* 火焰球（连打音符） */
+function makeFireball() {
+  const group = new THREE.Group();
+  const core = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 24, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffeb3b })
+  );
+  core.castShadow = true;
+  group.add(core);
+  // 黑描边
+  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x111, side: THREE.BackSide });
+  const outline = new THREE.Mesh(core.geometry, outlineMat);
+  outline.scale.setScalar(1.08);
+  group.add(outline);
+  // 火焰层 1：橙
+  const flame1 = new THREE.Mesh(
+    new THREE.SphereGeometry(0.42, 20, 20),
+    new THREE.MeshBasicMaterial({ color: 0xff6f00, transparent: true, opacity: 0.55 })
+  );
+  group.add(flame1);
+  // 火焰层 2：红
+  const flame2 = new THREE.Mesh(
+    new THREE.SphereGeometry(0.62, 20, 20),
+    new THREE.MeshBasicMaterial({ color: 0xe53935, transparent: true, opacity: 0.3 })
+  );
+  group.add(flame2);
+  group.userData = { core, flame1, flame2, isFire: true };
+  return group;
+}
+
+/* ---------- 粒子（命中爆闪） ---------- */
+function burst(x, y, z, color = 0xffd54f) {
+  const count = 40;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const vel = [];
+  for (let i = 0; i < count; i++) {
+    pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z;
+    vel.push(new THREE.Vector3(
+      (Math.random()-0.5) * 8,
+      Math.random() * 6 + 2,
+      (Math.random()-0.5) * 8,
+    ));
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color, size: 0.18, transparent: true, opacity: 1 });
+  const pts = new THREE.Points(geo, mat);
+  pts.userData = { vel, life: 0 };
+  scene.add(pts);
+  particles.push(pts);
+}
+const particles = [];
+
+/* ---------- 飞出本垒的命中球（家打） ---------- */
+const hitBalls = [];
+function launchHomerun(from, dir) {
+  const ball = makeBall();
+  ball.position.copy(from);
+  ball.userData.vel = dir.clone().multiplyScalar(25).add(new THREE.Vector3(0, 18, 0));
+  scene.add(ball);
+  hitBalls.push(ball);
+}
+
+/* ---------- 音频（Web Audio 合成） ---------- */
+let audioCtx = null;
+let masterGain = null;
+let bgmTimer = null;
+const BPM = 144; // 贝多芬病毒节奏
+const BEAT = 60 / BPM; // 秒/拍
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.6;
+  masterGain.connect(audioCtx.destination);
+}
+
+// 一个简单的合成节拍：kick + hat + bass 循环
+function playKick(when) {
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.frequency.setValueAtTime(140, when);
+  osc.frequency.exponentialRampToValueAtTime(40, when + 0.18);
+  g.gain.setValueAtTime(0.9, when);
+  g.gain.exponentialRampToValueAtTime(0.001, when + 0.22);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(when); osc.stop(when + 0.25);
+}
+function playHat(when) {
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.05, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.5;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const hp = audioCtx.createBiquadFilter();
+  hp.type = 'highpass'; hp.frequency.value = 6000;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.25, when);
+  g.gain.exponentialRampToValueAtTime(0.001, when + 0.06);
+  src.connect(hp); hp.connect(g); g.connect(masterGain);
+  src.start(when);
+}
+function playBass(when, freq) {
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(freq, when);
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 600;
+  g.gain.setValueAtTime(0.0, when);
+  g.gain.linearRampToValueAtTime(0.35, when + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, when + 0.28);
+  osc.connect(lp); lp.connect(g); g.connect(masterGain);
+  osc.start(when); osc.stop(when + 0.3);
+}
+// 击打音效
+// 钢制球棒·本垒打（Perfect）日漫风「カキィーーン！」
+// 清亮高音 + 颤音拖尾 + 瞬时高频 chirp
+function playMetalHit() {
+  const t = audioCtx.currentTime;
+  const dst = audioCtx.createGain();
+  dst.gain.value = 0.32;
+  dst.connect(masterGain);
+
+  // 1. 高频 chirp：瞬间从 6kHz 滑落到 3.5kHz，造就"カ"的尖峰起手
+  const chirp = audioCtx.createOscillator();
+  const cg = audioCtx.createGain();
+  chirp.type = 'triangle';
+  chirp.frequency.setValueAtTime(6200, t);
+  chirp.frequency.exponentialRampToValueAtTime(3500, t + 0.06);
+  cg.gain.setValueAtTime(0, t);
+  cg.gain.linearRampToValueAtTime(0.35, t + 0.003);
+  cg.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+  chirp.connect(cg); cg.connect(dst);
+  chirp.start(t); chirp.stop(t + 0.12);
+
+  // 2. 主音色"キィー"：3.3kHz 三角波 + 微量颤音
+  const main = audioCtx.createOscillator();
+  const mg = audioCtx.createGain();
+  main.type = 'triangle';
+  main.frequency.setValueAtTime(3300, t);
+  // 频率微微下滑造"余韵下降"
+  main.frequency.exponentialRampToValueAtTime(2900, t + 0.9);
+  mg.gain.setValueAtTime(0, t);
+  mg.gain.linearRampToValueAtTime(0.38, t + 0.005);
+  mg.gain.exponentialRampToValueAtTime(0.002, t + 1.1);
+  // 颤音 LFO
+  const lfo = audioCtx.createOscillator();
+  const lfoGain = audioCtx.createGain();
+  lfo.frequency.value = 6.5;
+  lfoGain.gain.value = 20; // ±20Hz 的颤音
+  lfo.connect(lfoGain); lfoGain.connect(main.frequency);
+  main.connect(mg); mg.connect(dst);
+  main.start(t); main.stop(t + 1.2);
+  lfo.start(t); lfo.stop(t + 1.2);
+
+  // 3. 第二泛音 6.6kHz（提亮）
+  const harm = audioCtx.createOscillator();
+  const hg = audioCtx.createGain();
+  harm.type = 'sine';
+  harm.frequency.setValueAtTime(6600, t);
+  harm.frequency.exponentialRampToValueAtTime(5800, t + 0.8);
+  hg.gain.setValueAtTime(0, t);
+  hg.gain.linearRampToValueAtTime(0.14, t + 0.005);
+  hg.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+  harm.connect(hg); hg.connect(dst);
+  harm.start(t); harm.stop(t + 1.0);
+
+  // 4. 低频撞击（只留一点点厚度，不要盖主调）
+  const thump = audioCtx.createOscillator();
+  const tg = audioCtx.createGain();
+  thump.type = 'sine';
+  thump.frequency.setValueAtTime(220, t);
+  thump.frequency.exponentialRampToValueAtTime(70, t + 0.1);
+  tg.gain.setValueAtTime(0.25, t);
+  tg.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  thump.connect(tg); tg.connect(dst);
+  thump.start(t); thump.stop(t + 0.14);
+
+  // 5. 轻微 reverb-ish：延迟再叠一层衰减的主音
+  const echo = audioCtx.createOscillator();
+  const eg = audioCtx.createGain();
+  echo.type = 'triangle';
+  echo.frequency.setValueAtTime(3100, t + 0.12);
+  echo.frequency.exponentialRampToValueAtTime(2700, t + 1.0);
+  eg.gain.setValueAtTime(0, t + 0.12);
+  eg.gain.linearRampToValueAtTime(0.12, t + 0.13);
+  eg.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+  echo.connect(eg); eg.connect(dst);
+  echo.start(t + 0.12); echo.stop(t + 1.25);
+}
+
+// 木制球棒·安打（Good）：中频短促 POK! 无余韵
+function playWoodHit() {
+  const t = audioCtx.currentTime;
+  const dst = audioCtx.createGain();
+  dst.gain.value = 0.28;
+  dst.connect(masterGain);
+
+  // 1. 木质"托"声：带声腔的基频 + 两个泛音
+  const fundamental = 260;
+  [1, 1.8, 2.6].forEach((mul, i) => {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(fundamental * mul, t);
+    osc.frequency.exponentialRampToValueAtTime(fundamental * mul * 0.6, t + 0.08);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.3 / (i + 1), t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.connect(g); g.connect(dst);
+    osc.start(t); osc.stop(t + 0.12);
+  });
+
+  // 2. 木头撞击噪声（中频带通）
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.06, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * Math.exp(-i/d.length * 10);
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 1.5;
+  const ng = audioCtx.createGain(); ng.gain.value = 0.35;
+  src.connect(bp); bp.connect(ng); ng.connect(dst);
+  src.start(t);
+}
+
+// 保留原接口
+function playHitSound(strong = true) {
+  if (strong) playMetalHit();
+  else        playWoodHit();
+}
+function playMiss() {
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(220, t);
+  osc.frequency.exponentialRampToValueAtTime(80, t + 0.25);
+  g.gain.setValueAtTime(0.15, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(t); osc.stop(t + 0.32);
+}
+
+// FIRE MODE 觉醒音效：上扬号角 + 金属爆闪 + 低频轰鸣
+function playFireModeCue() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const dst = audioCtx.createGain();
+  dst.gain.value = 0.4;
+  dst.connect(masterGain);
+
+  // 1. 上扬号角：锯齿波 300→1200Hz，0.35s 扫频
+  const horn = audioCtx.createOscillator();
+  const hg = audioCtx.createGain();
+  horn.type = 'sawtooth';
+  horn.frequency.setValueAtTime(300, t);
+  horn.frequency.exponentialRampToValueAtTime(1200, t + 0.35);
+  hg.gain.setValueAtTime(0, t);
+  hg.gain.linearRampToValueAtTime(0.35, t + 0.02);
+  hg.gain.setValueAtTime(0.35, t + 0.3);
+  hg.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+  // 低通给锯齿一点暖色
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 2600;
+  horn.connect(lp); lp.connect(hg); hg.connect(dst);
+  horn.start(t); horn.stop(t + 0.65);
+
+  // 2. 泛音五度（+七度）厚度
+  const fifth = audioCtx.createOscillator();
+  const fg = audioCtx.createGain();
+  fifth.type = 'triangle';
+  fifth.frequency.setValueAtTime(450, t);
+  fifth.frequency.exponentialRampToValueAtTime(1800, t + 0.35);
+  fg.gain.setValueAtTime(0, t);
+  fg.gain.linearRampToValueAtTime(0.18, t + 0.02);
+  fg.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+  fifth.connect(fg); fg.connect(dst);
+  fifth.start(t); fifth.stop(t + 0.6);
+
+  // 3. 金属爆闪：高频 chirp 5kHz→3kHz
+  const flash = audioCtx.createOscillator();
+  const flg = audioCtx.createGain();
+  flash.type = 'triangle';
+  flash.frequency.setValueAtTime(5200, t);
+  flash.frequency.exponentialRampToValueAtTime(3000, t + 0.15);
+  flg.gain.setValueAtTime(0, t);
+  flg.gain.linearRampToValueAtTime(0.3, t + 0.005);
+  flg.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+  flash.connect(flg); flg.connect(dst);
+  flash.start(t); flash.stop(t + 0.3);
+
+  // 4. 白噪耀斑
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.12, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * Math.exp(-i/d.length * 5);
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
+  const ng = audioCtx.createGain(); ng.gain.value = 0.25;
+  src.connect(hp); hp.connect(ng); ng.connect(dst);
+  src.start(t);
+
+  // 5. 低频轰鸣
+  const rumble = audioCtx.createOscillator();
+  const rg = audioCtx.createGain();
+  rumble.type = 'sine';
+  rumble.frequency.setValueAtTime(85, t);
+  rumble.frequency.exponentialRampToValueAtTime(55, t + 0.5);
+  rg.gain.setValueAtTime(0.4, t);
+  rg.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+  rumble.connect(rg); rg.connect(dst);
+  rumble.start(t); rumble.stop(t + 0.6);
+}
+
+// 35 连击 INFERNO：火箭喷射点火 + 持续推力 + 高音笛三阶上扬，约 1.5s
+function playInfernoCue() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const dst = audioCtx.createGain();
+  dst.gain.value = 0.5;
+  dst.connect(masterGain);
+
+  // ===== 1) 点火爆响 =====
+  const ignite = audioCtx.createOscillator();
+  const ig = audioCtx.createGain();
+  ignite.type = 'sine';
+  ignite.frequency.setValueAtTime(180, t);
+  ignite.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+  ig.gain.setValueAtTime(0.85, t);
+  ig.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  ignite.connect(ig); ig.connect(dst);
+  ignite.start(t); ignite.stop(t + 0.14);
+
+  // ===== 2) 第二级点火（中段加力 0.7s）=====
+  const ignite2 = audioCtx.createOscillator();
+  const ig2 = audioCtx.createGain();
+  ignite2.type = 'sine';
+  ignite2.frequency.setValueAtTime(220, t + 0.7);
+  ignite2.frequency.exponentialRampToValueAtTime(60, t + 0.82);
+  ig2.gain.setValueAtTime(0.7, t + 0.7);
+  ig2.gain.exponentialRampToValueAtTime(0.001, t + 0.88);
+  ignite2.connect(ig2); ig2.connect(dst);
+  ignite2.start(t + 0.7); ignite2.stop(t + 0.9);
+
+  // ===== 3) 主喷流（1.4s）=====
+  const blastBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 1.4, audioCtx.sampleRate);
+  const bd = blastBuf.getChannelData(0);
+  for (let i = 0; i < bd.length; i++) {
+    const x = i / bd.length;
+    const env = (1 - Math.abs(x - 0.5) * 1.4) * 0.9;
+    bd[i] = ((Math.random()*2-1) * 0.7 + (Math.random()*2-1) * 0.3) * Math.max(0, env);
+  }
+  const blast = audioCtx.createBufferSource();
+  blast.buffer = blastBuf;
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 2000; bp.Q.value = 0.55;
+  const blastG = audioCtx.createGain();
+  blastG.gain.setValueAtTime(0, t);
+  blastG.gain.linearRampToValueAtTime(0.7, t + 0.05);
+  blastG.gain.setValueAtTime(0.7, t + 1.1);
+  blastG.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+  blast.connect(bp); bp.connect(blastG); blastG.connect(dst);
+  blast.start(t);
+
+  // ===== 4) 高频颗粒 sizzle =====
+  const sizBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 1.4, audioCtx.sampleRate);
+  const sd = sizBuf.getChannelData(0);
+  for (let i = 0; i < sd.length; i++) sd[i] = (Math.random()*2-1);
+  const siz = audioCtx.createBufferSource();
+  siz.buffer = sizBuf;
+  const hp = audioCtx.createBiquadFilter();
+  hp.type = 'highpass'; hp.frequency.value = 4000;
+  const sizG = audioCtx.createGain();
+  sizG.gain.setValueAtTime(0, t);
+  sizG.gain.linearRampToValueAtTime(0.3, t + 0.06);
+  sizG.gain.setValueAtTime(0.3, t + 1.05);
+  sizG.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+  siz.connect(hp); hp.connect(sizG); sizG.connect(dst);
+  siz.start(t);
+
+  // ===== 5) 高音笛三阶上扬 =====
+  const whistle = audioCtx.createOscillator();
+  const wg = audioCtx.createGain();
+  whistle.type = 'square';
+  whistle.frequency.setValueAtTime(1200, t + 0.05);
+  whistle.frequency.exponentialRampToValueAtTime(2500, t + 0.5);
+  whistle.frequency.exponentialRampToValueAtTime(4500, t + 0.95);
+  whistle.frequency.exponentialRampToValueAtTime(6000, t + 1.3);
+  wg.gain.setValueAtTime(0, t + 0.05);
+  wg.gain.linearRampToValueAtTime(0.18, t + 0.12);
+  wg.gain.setValueAtTime(0.22, t + 1.05);
+  wg.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+  const wlp = audioCtx.createBiquadFilter();
+  wlp.type = 'lowpass'; wlp.frequency.value = 7000;
+  whistle.connect(wlp); wlp.connect(wg); wg.connect(dst);
+  whistle.start(t + 0.05); whistle.stop(t + 1.45);
+
+  // ===== 6) 五度叠加 =====
+  const five = audioCtx.createOscillator();
+  const fvg = audioCtx.createGain();
+  five.type = 'triangle';
+  five.frequency.setValueAtTime(1800, t + 0.05);
+  five.frequency.exponentialRampToValueAtTime(3750, t + 0.5);
+  five.frequency.exponentialRampToValueAtTime(6750, t + 0.95);
+  five.frequency.exponentialRampToValueAtTime(9000, t + 1.3);
+  fvg.gain.setValueAtTime(0, t + 0.05);
+  fvg.gain.linearRampToValueAtTime(0.1, t + 0.12);
+  fvg.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+  five.connect(fvg); fvg.connect(dst);
+  five.start(t + 0.05); five.stop(t + 1.45);
+
+  // ===== 7) vibrato lead =====
+  const lead = audioCtx.createOscillator();
+  const lg = audioCtx.createGain();
+  lead.type = 'sawtooth';
+  lead.frequency.setValueAtTime(440, t + 0.1);
+  lead.frequency.linearRampToValueAtTime(660, t + 0.7);
+  lead.frequency.linearRampToValueAtTime(880, t + 1.4);
+  const lfo = audioCtx.createOscillator();
+  const lfoG = audioCtx.createGain();
+  lfo.frequency.value = 7;
+  lfoG.gain.value = 22;
+  lfo.connect(lfoG); lfoG.connect(lead.frequency);
+  const llp = audioCtx.createBiquadFilter();
+  llp.type = 'lowpass'; llp.frequency.value = 2400;
+  lg.gain.setValueAtTime(0, t + 0.1);
+  lg.gain.linearRampToValueAtTime(0.22, t + 0.22);
+  lg.gain.setValueAtTime(0.22, t + 1.2);
+  lg.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+  lead.connect(llp); llp.connect(lg); lg.connect(dst);
+  lead.start(t + 0.1); lead.stop(t + 1.55);
+  lfo.start(t + 0.1); lfo.stop(t + 1.55);
+
+  // ===== 8) 双层低频轰鸣 =====
+  const rumble = audioCtx.createOscillator();
+  const rg = audioCtx.createGain();
+  rumble.type = 'sawtooth';
+  rumble.frequency.setValueAtTime(60, t);
+  rumble.frequency.linearRampToValueAtTime(50, t + 1.0);
+  rumble.frequency.linearRampToValueAtTime(80, t + 1.4);
+  const rlp = audioCtx.createBiquadFilter();
+  rlp.type = 'lowpass'; rlp.frequency.value = 220;
+  rg.gain.setValueAtTime(0.55, t);
+  rg.gain.setValueAtTime(0.55, t + 1.3);
+  rg.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
+  rumble.connect(rlp); rlp.connect(rg); rg.connect(dst);
+  rumble.start(t); rumble.stop(t + 1.6);
+
+  const rumble2 = audioCtx.createOscillator();
+  const r2g = audioCtx.createGain();
+  rumble2.type = 'sine';
+  rumble2.frequency.setValueAtTime(45, t);
+  rumble2.frequency.linearRampToValueAtTime(35, t + 1.4);
+  r2g.gain.setValueAtTime(0.4, t);
+  r2g.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
+  rumble2.connect(r2g); r2g.connect(dst);
+  rumble2.start(t); rumble2.stop(t + 1.6);
+
+  // ===== 9) 末尾 chirp 阵列 =====
+  [0, 0.07, 0.14].forEach((delay, i) => {
+    const c = audioCtx.createOscillator();
+    const cg = audioCtx.createGain();
+    c.type = 'triangle';
+    c.frequency.setValueAtTime(5500 + i * 400, t + 1.15 + delay);
+    c.frequency.exponentialRampToValueAtTime(3200, t + 1.22 + delay);
+    cg.gain.setValueAtTime(0, t + 1.15 + delay);
+    cg.gain.linearRampToValueAtTime(0.2, t + 1.16 + delay);
+    cg.gain.exponentialRampToValueAtTime(0.001, t + 1.3 + delay);
+    c.connect(cg); cg.connect(dst);
+    c.start(t + 1.15 + delay); c.stop(t + 1.32 + delay);
+  });
+}
+
+/* =========================================================
+   BGM —— 贝多芬病毒（Beethoven Virus, D 小调）
+   BPM 144，128 拍 ≈ 53 秒
+   段落：
+     Intro(0-16)    bass pulse 基调
+     ThemeA(16-48)  主题 A（主旋律两句）
+     Bridge(48-64)  下行跑动过渡段
+     ThemeB(64-96)  主题 B（高八度变奏）
+     Coda(96-128)   终章 下行冲刺 + 收尾
+   ========================================================= */
+const TOTAL_BEATS = 128;
+
+// 贝多芬病毒标志性乐句（以 D 小调，16 分音符分辨率）
+// 频率表（Hz），0 = 休止
+const D4=293.66, E4=329.63, F4=349.23, G4=392.00, A4=440.00, Bb4=466.16, C5=523.25, CS5=554.37;
+const D5=587.33, E5=659.25, F5=698.46, G5=783.99, A5=880.00, Bb5=932.33, C6=1046.50, D6=1174.66;
+const A3=220.00, D3=146.83, F3=174.61, G3=196.00, E3=164.81, CS4=277.18;
+
+// 主题 A —— 每 16 拍一句（32 个 16 分音符）
+// 著名的 "A A A F A C5 A F  E F E D C#D E F" 变体
+const THEME_A_16 = [
+  // 句 1（8 拍）
+  A4,0,A4,0, A4,F4,A4,C5,  A4,F4,A4,0,  E4,F4,E4,D4,
+  CS4,D4,E4,F4, E4,D4,CS4,D4, A4,0,A4,0, F4,E4,D4,0,
+  // 句 2（8 拍，上行）
+  A4,0,A4,0, A4,F4,A4,C5,  A4,F4,A4,0,  E4,F4,E4,D4,
+  D5,0,D5,0, D5,A4,D5,F5,  E5,D5,CS5,D5, A4,F4,E4,D4,
+];
+
+// 下行跑动 Bridge（16 拍 = 32 个 16 分音符）
+const BRIDGE_16 = [
+  A5,G5,F5,E5, D5,C5,Bb4,A4,  G4,F4,E4,D4,  CS4,D4,E4,F4,
+  G4,A4,Bb4,A4, G4,F4,E4,D4,  A4,0,A4,0,  F4,E4,D4,0,
+  A5,G5,F5,E5, D5,C5,Bb4,A4,  G4,F4,E4,D4,  E4,F4,G4,A4,
+  Bb4,A4,G4,F4, E4,D4,CS4,D4, F4,A4,D5,F5, A5,0,A5,0,
+];
+
+// 主题 B —— 高八度版（32 个 16 分）
+const THEME_B_16 = [
+  A5,0,A5,0, A5,F5,A5,C6,  A5,F5,A5,0,  E5,F5,E5,D5,
+  CS5,D5,E5,F5, E5,D5,CS5,D5, A5,0,A5,0, F5,E5,D5,0,
+  A5,0,A5,0, A5,F5,A5,C6,  A5,F5,A5,0,  E5,F5,E5,D5,
+  D6,0,D6,0, D6,A5,D6,F5,  E5,D5,CS5,D5, A5,F5,E5,D5,
+];
+
+// Coda 终章（32 个 16 分，激烈下行）
+const CODA_16 = [
+  D6,C6,Bb5,A5, G5,F5,E5,D5,  CS5,D5,E5,F5,  G5,A5,Bb5,A5,
+  G5,F5,E5,D5, CS5,D5,E5,F5,  A5,0,A5,0,  D5,E5,F5,D5,
+  D5,A5,F5,A5, D5,A5,F5,A5,  D5,A5,F5,A5,  D5,E5,F5,G5,
+  A5,Bb5,A5,G5, F5,E5,D5,CS5, D5,0,D5,0, D5,0,D5,0,
+];
+
+// Bass 主要走根音 D / F / A / Bb
+const D2=73.42, F2=87.31, G2=98.00, A2=110.00, Bb2=116.54, CS3=138.59;
+// 16 分音符级 bass 轰炸（每小节 16 格）
+const BASS_PULSE = [D2,0,D2,0, D2,0,D2,0,  F2,0,F2,0, A2,0,A2,0]; // Intro
+const BASS_DRIVE = [D2,0,D2,D2, D2,0,F2,0,  A2,0,A2,A2, F2,0,D2,0];  // Theme
+const BASS_BRIDGE = [D2,A2,F2,A2, Bb2,A2,F2,A2, G2,D2,A2,D2, F2,D2,A2,D2];
+
+function bgmBeatDef(step16) {
+  // step16: 第几个 16 分音符（从 0 开始）
+  const beat = step16 / 4;                       // 当前拍位（浮点）
+  const barStep = step16 % 16;                   // 小节内位置
+  let section;
+  if      (beat < 16)  section = 'intro';
+  else if (beat < 48)  section = 'themeA';
+  else if (beat < 64)  section = 'bridge';
+  else if (beat < 96)  section = 'themeB';
+  else                 section = 'coda';
+
+  // 鼓点：16 分为单位
+  const beatInBar = Math.floor(beat) % 4;
+  // Intro：稀疏；主题段密集
+  let kick = false, snare = false, hat = false, cymbal = false;
+
+  if (step16 % 4 === 0) {
+    // 每拍的头：kick / snare 交替
+    kick = (beatInBar % 2 === 0);
+    snare = (beatInBar % 2 === 1);
+  }
+  // Hat：每 8 分音符
+  if (step16 % 2 === 0) hat = true;
+  // Intro 段把 snare 去掉增加神秘感
+  if (section === 'intro' && snare) snare = false;
+
+  // 段落开头 cymbal
+  const sectionStartSteps = [64, 192, 256, 384]; // 16,48,64,96 拍 * 4
+  if (sectionStartSteps.includes(step16)) cymbal = true;
+
+  // Lead 旋律
+  let lead = 0;
+  if (section === 'themeA') {
+    lead = THEME_A_16[(step16 - 64) % 64];
+  } else if (section === 'bridge') {
+    lead = BRIDGE_16[(step16 - 192) % 64];
+  } else if (section === 'themeB') {
+    lead = THEME_B_16[(step16 - 256) % 64];
+  } else if (section === 'coda') {
+    lead = CODA_16[(step16 - 384) % 64];
+  }
+
+  // Bass 线
+  let bassNote = 0;
+  if (section === 'intro') {
+    bassNote = BASS_PULSE[barStep];
+  } else if (section === 'themeA' || section === 'themeB') {
+    bassNote = BASS_DRIVE[barStep];
+  } else if (section === 'bridge') {
+    bassNote = BASS_BRIDGE[barStep];
+  } else if (section === 'coda') {
+    // Coda 用 16 分 bass 狂冲
+    bassNote = BASS_DRIVE[barStep];
+  }
+
+  return { hat, kick, snare, bassNote, lead, cymbal, section };
+}
+
+function playSnare(when) {
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.1, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * Math.exp(-i/d.length * 8);
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.5, when);
+  g.gain.exponentialRampToValueAtTime(0.001, when + 0.12);
+  src.connect(hp); hp.connect(g); g.connect(masterGain);
+  src.start(when);
+}
+function playCymbal(when) {
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.6, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * Math.exp(-i/d.length * 2.5);
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4000;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.35, when);
+  g.gain.exponentialRampToValueAtTime(0.001, when + 0.55);
+  src.connect(hp); hp.connect(g); g.connect(masterGain);
+  src.start(when);
+}
+function playLead(when, freq) {
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq, when);
+  g.gain.setValueAtTime(0, when);
+  g.gain.linearRampToValueAtTime(0.18, when + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.001, when + 0.24);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(when); osc.stop(when + 0.26);
+  // 八度音增厚
+  const osc2 = audioCtx.createOscillator();
+  const g2 = audioCtx.createGain();
+  osc2.type = 'sine';
+  osc2.frequency.setValueAtTime(freq * 2, when);
+  g2.gain.setValueAtTime(0.05, when);
+  g2.gain.exponentialRampToValueAtTime(0.001, when + 0.18);
+  osc2.connect(g2); g2.connect(masterGain);
+  osc2.start(when); osc2.stop(when + 0.2);
+}
+
+let bgmStartTime = 0;
+let scheduledTill = 0; // 已排到下一个 1/16 拍 index
+
+function scheduleBGM() {
+  if (!audioCtx) return;
+  const scheduleAheadTime = 0.25;
+  const audNow = audioCtx.currentTime;
+  // 1/16 拍为最小调度单位（符合 BV 的跑动）
+  while (true) {
+    const beatPos = scheduledTill * 0.25;            // 当前要排的拍位
+    const when = bgmStartTime + beatPos * BEAT;
+    if (when > audNow + scheduleAheadTime) break;
+    if (beatPos < TOTAL_BEATS) {
+      const def = bgmBeatDef(scheduledTill);
+      if (def.hat)        playHat(when);
+      if (def.kick)       playKick(when);
+      if (def.snare)      playSnare(when);
+      if (def.bassNote)   playBass(when, def.bassNote);
+      if (def.lead)       playLead(when, def.lead);
+      if (def.cymbal)     playCymbal(when);
+    }
+    scheduledTill++;
+  }
+}
+let nextNoteTime = 0;  // 保留变量但未使用（兼容老代码）
+let bgmBeatCount = 0;
+
+/* ---------- 投球节奏 & 谱面 ---------- */
+// 难度配置：按 BGM 16 分音符分辨率取音
+const DIFFICULTIES = {
+  1: {
+    name: 'EASY',
+    flyTime: 1.3,
+    missPenalty: 8,
+    scoreMul: 0.8,
+    stepSize: 4,        // 每 4 个 16 分音符 = 1 拍 取一音（较慢）
+    doubleChance: 0,
+    fireChance: 0,
+    burstBonus: false,
+    seed: 0xEA51,
+  },
+  2: {
+    name: 'NORMAL',
+    flyTime: 1.1,
+    missPenalty: 10,
+    scoreMul: 1.0,
+    stepSize: 2,        // 每 2 个 16 分音符 = 1/2 拍 取一音
+    doubleChance: 0.22,
+    fireChance: 0.10,
+    burstBonus: true,   // 同轨连珠强化
+    seed: 0x01CE,
+  },
+  3: {
+    name: 'HARD',
+    flyTime: 0.9,
+    missPenalty: 15,
+    scoreMul: 1.4,
+    stepSize: 1,        // 每个 16 分音符都取 → 贴合 BV 跑动
+    doubleChance: 0.28,
+    fireChance: 0.12,
+    burstBonus: true,
+    seed: 0xBADA55,
+  },
+};
+// 火焰球参数
+const FIRE_HP = 8;
+const FIRE_SMASH_WINDOW = 1.6;
+let currentDifficulty = 1;
+let diffConf = DIFFICULTIES[1];
+
+// 种子随机（mulberry32，保证每次同一谱面）
+function mulberry32(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * 基于贝多芬病毒 BGM 生成谱面
+ * 算法：
+ *  1. 扫描整首 BGM（按 1/16 分辨率），记录每个位置的旋律音 & bass
+ *  2. 按难度的 stepSize（16 分音符数）下采样为音符
+ *  3. lane 决定方式：
+ *     - 旋律音高映射到 lane（D4 以下→内侧，D5 以上→外侧，中间线性映射）
+ *     - 连续相邻音高（±2 半音内）→ **同轨连珠**，保持同一 lane
+ *     - 连续上行跑动 → lane 阶梯递增（内→外）
+ *     - 连续下行跑动 → lane 阶梯递减（外→内）
+ *  4. 火焰球：在段落开头/长音处生成（旋律有大停顿时）
+ *  5. 同拍双球：在 bass 与 lead 同时"重音"时插入副 lane
+ */
+function generateChart(diff) {
+  const rng = mulberry32(diff.seed);
+  const notes = [];
+  const START_STEP = 16;            // 前 4 拍（16 step）预热留空
+  const END_STEP = TOTAL_BEATS * 4 - 8;
+
+  // 采集每个 step 的旋律 + 是否段头
+  const melody = [];
+  for (let s = 0; s < TOTAL_BEATS * 4; s++) {
+    const def = bgmBeatDef(s);
+    melody.push({
+      step: s,
+      freq: def.lead || 0,
+      bass: def.bassNote || 0,
+      kick: def.kick,
+      snare: def.snare,
+      cymbal: def.cymbal,
+      section: def.section,
+    });
+  }
+
+  // 频率 → lane 映射：log 尺度
+  const FREQ_MIN = 220;   // A3
+  const FREQ_MAX = 1175;  // D6
+  function freqToLane(freq) {
+    if (!freq) return -1;
+    const t = (Math.log2(freq) - Math.log2(FREQ_MIN)) /
+              (Math.log2(FREQ_MAX) - Math.log2(FREQ_MIN));
+    const lane = Math.round(THREE.MathUtils.clamp(t, 0, 1) * (LANE_COUNT - 1));
+    return lane;
+  }
+
+  const stepSize = diff.stepSize; // 每隔多少 16 分音符取一个音符
+  let lastLane = 2;
+  let sameLaneStreak = 0;
+
+  for (let s = START_STEP; s < END_STEP; s += stepSize) {
+    const m = melody[s];
+    const beat = s / 4;
+
+    // 找到当前段最近的"有音"的位置（如果休止就借用 bass）
+    let freq = m.freq;
+    if (!freq) {
+      // 向前找 2 step 以内的旋律音
+      for (let k = 1; k <= 2; k++) {
+        if (melody[s - k] && melody[s - k].freq) { freq = melody[s - k].freq; break; }
+      }
+    }
+
+    // lane 决定：旋律音高 → lane
+    let lane = freqToLane(freq);
+    if (lane < 0) {
+      // 旋律空，bass 映射（bass 频率很低，默认落中间轨道 2）
+      lane = 2;
+    }
+
+    // —— 同轨连珠判定 ——
+    // 检测：当前音和上一个音 < 2 半音（频率比 < 2^(2/12)≈1.122）→ 连珠，强制相同 lane
+    if (s > START_STEP && notes.length > 0) {
+      const prev = notes[notes.length - 1];
+      const prevFreq = melody[Math.round(prev.beat * 4)].freq || melody[Math.round(prev.beat * 4) - 1]?.freq || 0;
+      if (freq && prevFreq) {
+        const ratio = freq / prevFreq;
+        if (ratio > 0.89 && ratio < 1.13) {
+          // 同音 / 近邻音 → 连珠（保持 lane）
+          lane = prev.lane;
+          sameLaneStreak++;
+        } else if (ratio >= 1.13 && ratio < 1.5) {
+          // 上行跳进：lane 往外走一格
+          lane = Math.min(LANE_COUNT - 1, prev.lane + 1);
+          sameLaneStreak = 0;
+        } else if (ratio <= 0.89 && ratio > 0.67) {
+          // 下行跳进：lane 往内走一格
+          lane = Math.max(0, prev.lane - 1);
+          sameLaneStreak = 0;
+        } else {
+          sameLaneStreak = 0;
+        }
+      }
+    }
+
+    // 连珠太长（>4）时，下一音强制换轨避免手指痉挛
+    if (sameLaneStreak >= 4) {
+      const delta = rng() < 0.5 ? -1 : 1;
+      lane = THREE.MathUtils.clamp(lane + delta, 0, LANE_COUNT - 1);
+      sameLaneStreak = 0;
+    }
+
+    // —— 火焰球 ——
+    // 仅在段头 + 长音停顿处出现（下一个 step 是休止 & 间距 ≥ 2 拍）
+    let type = 'normal';
+    const nextM = melody[s + stepSize];
+    const isLongNote = nextM && !nextM.freq && stepSize >= 2;
+    const isSectionStart = (s === 64 || s === 192 || s === 256 || s === 384);
+    if ((isLongNote || isSectionStart) && rng() < diff.fireChance) {
+      type = 'fire';
+    }
+
+    notes.push({ beat, lane, type });
+    lastLane = lane;
+
+    // —— 同拍双球：kick + snare 同时 + lead 有高音时，加一个低轨副音 ——
+    if (m.kick && m.snare && freq > FREQ_MAX * 0.7 && rng() < diff.doubleChance) {
+      let lane2 = LANE_COUNT - 1 - lane; // 对称轨道
+      if (lane2 === lane) lane2 = (lane + 1) % LANE_COUNT;
+      notes.push({ beat: beat + 0.03, lane: lane2, type: 'normal' });
+    }
+
+    // —— 强调重拍：段落首拍 = 火焰球 或 同拍双球 ——
+    if (isSectionStart && type !== 'fire') {
+      // 强制在 bridge / coda 开头加火焰球
+      if (s === 192 || s === 384) {
+        notes[notes.length - 1].type = 'fire';
+      }
+    }
+  }
+
+  // 补一道：确保 HARD 模式至少有几次 3 连击同轨 burst
+  // （通过扫描找到 stepSize 连续段，强制同 lane）
+  if (diff.burstBonus) {
+    // 找若干"跑动段"，强制 3-4 颗同轨
+    const RNG2 = mulberry32(diff.seed ^ 0xFA57);
+    for (let i = 4; i < notes.length - 4; i++) {
+      if (RNG2() < 0.08) {
+        const burstLen = 2 + Math.floor(RNG2() * 3); // 2-4 颗
+        const lane = notes[i].lane;
+        for (let k = 0; k < burstLen && i + k < notes.length; k++) {
+          if (notes[i + k].type !== 'fire') notes[i + k].lane = lane;
+        }
+        i += burstLen;
+      }
+    }
+  }
+
+  // 去重 & 排序
+  notes.sort((a, b) => a.beat - b.beat);
+
+  // —— 火焰球保护：smashing 期间禁止同轨道出现别的球 ——
+  // 火焰球进入 smashing 的时刻 = 它的 beat
+  // 需要保护的拍数窗口 = FIRE_SMASH_WINDOW / BEAT + 安全余量
+  const guardBeats = (FIRE_SMASH_WINDOW / BEAT) + 0.5;
+  for (let i = 0; i < notes.length; i++) {
+    const f = notes[i];
+    if (f.type !== 'fire') continue;
+    for (let j = i + 1; j < notes.length; j++) {
+      const n = notes[j];
+      if (n.beat - f.beat > guardBeats) break;
+      if (n.lane !== f.lane) continue;
+      // 冲突：把 n 挪到另一条轨道
+      // 优先相邻 lane，其次任意可用
+      const candidates = [];
+      for (let k = 0; k < LANE_COUNT; k++) if (k !== f.lane) candidates.push(k);
+      // 按与原 lane 的距离排序（视觉上改动最小）
+      candidates.sort((a, b) => Math.abs(a - n.lane) - Math.abs(b - n.lane));
+      // 挑一个在该 beat 附近没被占用的 lane
+      let picked = candidates[0];
+      for (const c of candidates) {
+        // 同 beat 附近是否已有同 lane 音符？
+        let clash = false;
+        for (let m = Math.max(0, j - 3); m < Math.min(notes.length, j + 4); m++) {
+          if (m === j) continue;
+          if (Math.abs(notes[m].beat - n.beat) < 0.15 && notes[m].lane === c) {
+            clash = true; break;
+          }
+        }
+        if (!clash) { picked = c; break; }
+      }
+      n.lane = picked;
+    }
+  }
+
+  return notes;
+}
+
+let currentChart = [];
+let chartIdx = 0;
+
+const pitches = [];
+
+function createPitch(lane, forceFire = false) {
+  const now = performance.now() / 1000;
+  const isFire = forceFire;
+  const ball = isFire ? makeFireball() : makeBall();
+  const startPos = new THREE.Vector3(LANE_X[lane] * 0.2, PITCHER_Y + 0.2, PITCHER_Z + 0.8);
+  ball.position.copy(startPos);
+  const endPos = new THREE.Vector3(LANE_X[lane], HIT_Y, HIT_Z);
+  scene.add(ball);
+  pitches.push({
+    mesh: ball,
+    lane,
+    startPos,
+    endPos,
+    releaseT: now,
+    hitT: now + diffConf.flyTime,
+    flyTime: diffConf.flyTime,
+    state: 'flying',
+    isFire,
+    fireHp: isFire ? FIRE_HP : 0,
+    smashStartT: 0,
+  });
+  pitcherAnim.throwAt = now;
+}
+
+// 谱面扫描器：按当前音乐时间，把即将到达判定框的音符"投出"
+// 球应该在谱面 beat 时刻到达判定框 → 提前 flyTime 释放
+function scanChart() {
+  if (!audioCtx) return;
+  const audT = audioCtx.currentTime - bgmStartTime;
+  const currentBeat = audT / BEAT;
+  // 音符需要在 hitBeat - flyTimeBeats 的时刻被投出
+  const flyTimeBeats = diffConf.flyTime / BEAT;
+  while (chartIdx < currentChart.length) {
+    const note = currentChart[chartIdx];
+    if (note.beat - currentBeat <= flyTimeBeats + 0.02) {
+      // 运行时保护：若目标轨道有 smashing 火焰球，动态迁移到邻近可用轨道
+      let lane = note.lane;
+      const conflict = pitches.some(p => p.state === 'smashing' && p.lane === lane);
+      if (conflict) {
+        const candidates = [];
+        for (let k = 0; k < LANE_COUNT; k++) if (k !== lane) candidates.push(k);
+        candidates.sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane));
+        for (const c of candidates) {
+          if (!pitches.some(p => p.state === 'smashing' && p.lane === c)) {
+            lane = c; break;
+          }
+        }
+      }
+      createPitch(lane, note.type === 'fire');
+      chartIdx++;
+    } else {
+      break;
+    }
+  }
+}
+
+const pitcherAnim = { throwAt: -99 };
+
+/* ---------- 游戏状态 ---------- */
+const state = {
+  score: 0,
+  combo: 0,
+  maxCombo: 0,
+  health: 100,
+  perfect: 0,
+  good: 0,
+  miss: 0,
+  running: false,
+  startedAt: 0,
+};
+
+const scoreVal = document.getElementById('scoreVal');
+const comboVal = document.getElementById('comboVal');
+const healthFill = document.getElementById('healthFill');
+const judgeEl = document.getElementById('judge');
+const bigCombo = document.getElementById('bigCombo');
+const bigComboNum = document.getElementById('bigComboNum');
+
+function comboTier(n) {
+  if (n >= 100) return 5;
+  if (n >= 50)  return 4;
+  if (n >= 20)  return 3;
+  if (n >= 10)  return 2;
+  return 1;
+}
+
+const fireModeEl = document.getElementById('fireMode');
+const FIRE_MODE_THRESHOLD    = 20;
+const INFERNO_MODE_THRESHOLD = 35;
+let fireModeLevel = 0;  // 0 关 / 1 fire / 2 inferno
+
+function setFireMode(level) {
+  if (level === fireModeLevel) return;
+  const prev = fireModeLevel;
+  fireModeLevel = level;
+  if (level === 0) {
+    fireModeEl.classList.remove('on', 'inferno');
+    bigCombo.classList.remove('burning', 'inferno');
+    return;
+  }
+  if (level >= 1) {
+    fireModeEl.classList.add('on');
+    bigCombo.classList.add('burning');
+  }
+  if (level >= 2) {
+    fireModeEl.classList.add('inferno');
+    bigCombo.classList.add('inferno');
+  } else {
+    fireModeEl.classList.remove('inferno');
+    bigCombo.classList.remove('inferno');
+  }
+  // 触发宣告：仅升档时
+  if (level > prev) {
+    if (level === 1) {
+      showSfx('燃え盛れ!!', '#ff1744');
+      showJudge('FIRE MODE!!', 'perfect');
+      flashSpeedLines();
+      playFireModeCue();
+    } else if (level === 2) {
+      showSfx('限界突破!!', '#d500f9');
+      showJudge('INFERNO!!', 'perfect');
+      flashSpeedLines();
+      playInfernoCue();
+    }
+    document.body.classList.remove('shake');
+    void document.body.offsetWidth;
+    document.body.classList.add('shake');
+    setTimeout(() => document.body.classList.remove('shake'), level === 2 ? 380 : 280);
+  }
+}
+
+function updateBigCombo(bump) {
+  const n = state.combo;
+  if (n >= 3) {
+    const wasBurning = bigCombo.classList.contains('burning');
+    const wasInferno = bigCombo.classList.contains('inferno');
+    bigCombo.className = 'big-combo on tier-' + comboTier(n);
+    if (wasBurning || n >= FIRE_MODE_THRESHOLD)    bigCombo.classList.add('burning');
+    if (wasInferno || n >= INFERNO_MODE_THRESHOLD) bigCombo.classList.add('inferno');
+    bigComboNum.textContent = n;
+    if (bump) {
+      bigComboNum.classList.remove('bump');
+      void bigComboNum.offsetWidth;
+      bigComboNum.classList.add('bump');
+    }
+  } else {
+    bigCombo.className = 'big-combo';
+  }
+  // 升档检测
+  if (n >= INFERNO_MODE_THRESHOLD && fireModeLevel < 2) setFireMode(2);
+  else if (n >= FIRE_MODE_THRESHOLD && fireModeLevel < 1) setFireMode(1);
+}
+
+function breakBigCombo() {
+  if (state.combo >= 3) {
+    bigCombo.classList.add('break');
+    setTimeout(() => {
+      bigCombo.className = 'big-combo';
+    }, 600);
+  }
+  if (fireModeLevel > 0) setFireMode(0);
+}
+
+// 火焰球连打提示
+const smashPromptEl = document.getElementById('smashPrompt');
+const smashHpEl = document.getElementById('smashHp');
+const smashKeyEl = document.getElementById('smashKey');
+const LANE_KEY_LABELS_FALLBACK = ['D','F','SPACE','J','K'];
+function laneLabel(i) {
+  const mode = LANE_MODES[currentMode];
+  if (!mode) return LANE_KEY_LABELS_FALLBACK[i] || '?';
+  return (mode.keys[i] || '').toUpperCase() || '?';
+}
+function showSmashPrompt(p) {
+  smashKeyEl.textContent = laneLabel(p.lane);
+  updateSmashPrompt(p);
+  smashPromptEl.classList.add('on');
+  showSfx('MASH IT!!', '#e53935');
+}
+function updateSmashPrompt(p) {
+  smashHpEl.textContent = '♥'.repeat(p.fireHp) + '·'.repeat(FIRE_HP - p.fireHp);
+}
+function hideSmashPrompt() {
+  smashPromptEl.classList.remove('on');
+}
+
+// 连击里程碑欢呼
+const COMBO_CHEERS = {
+  10:  { text: 'NICE COMBO!!',   color: '#ff9800' },
+  20:  { text: '絶好調!!',       color: '#e53935' },
+  30:  { text: '燃えろ少年!!',   color: '#e53935' },
+  50:  { text: 'RAMPAGE!!',      color: '#ab47bc' },
+  75:  { text: '奇跡のバッター!!', color: '#ab47bc' },
+  100: { text: 'LEGEND!!',       color: '#1a237e' },
+};
+function checkComboMilestone(n) {
+  const cheer = COMBO_CHEERS[n];
+  if (cheer) {
+    showSfx(cheer.text, cheer.color);
+    flashSpeedLines();
+  }
+}
+
+function refreshHUD() {
+  scoreVal.textContent = state.score;
+  comboVal.textContent = state.combo;
+  healthFill.style.width = Math.max(0, state.health) + '%';
+}
+
+function showJudge(text, cls) {
+  judgeEl.textContent = text;
+  judgeEl.className = 'judge show ' + cls;
+  // 重启动画
+  void judgeEl.offsetWidth;
+  judgeEl.classList.add('show');
+  setTimeout(() => judgeEl.classList.remove('show'), 700);
+}
+
+// 漫画拟声词
+const sfxEl = document.getElementById('sfx');
+const speedLinesEl = document.getElementById('speedLines');
+const SFX_PERFECT = ['カキーン!!', 'ドゴォン!!', 'KA-KIIN!!', '会心の一撃!!'];
+const SFX_GOOD    = ['コツン!', 'HIT!', 'ナイス!'];
+const SFX_MISS    = ['スカッ…', 'MISS…', '空振り…'];
+function showSfx(text, color = '#ff6f00') {
+  sfxEl.textContent = text;
+  sfxEl.style.textShadow = `6px 6px 0 ${color}, 10px 10px 0 #111`;
+  // 随机轻微位置偏移，更像手绘
+  const ox = (Math.random() - 0.5) * 120;
+  const oy = (Math.random() - 0.5) * 60 - 40;
+  const rot = (Math.random() - 0.5) * 20 - 8;
+  sfxEl.style.left = `calc(50% + ${ox}px)`;
+  sfxEl.style.top  = `calc(30% + ${oy}px)`;
+  sfxEl.style.setProperty('--rot', rot + 'deg');
+  sfxEl.className = 'sfx';
+  void sfxEl.offsetWidth;
+  sfxEl.className = 'sfx show';
+}
+function flashSpeedLines() {
+  speedLinesEl.classList.remove('show');
+  void speedLinesEl.offsetWidth;
+  speedLinesEl.classList.add('show');
+  setTimeout(() => speedLinesEl.classList.remove('show'), 500);
+}
+
+/* ---------- 输入：挥棒 ---------- */
+const swing = { active: false, startTime: 0, lane: 1 };
+const SWING_DURATION = 0.22;
+
+function triggerSwing(lane) {
+  swing.active = true;
+  swing.startTime = performance.now() / 1000;
+  swing.lane = lane;
+
+  // 视觉：按键高亮
+  const el = document.querySelector(`.lane-key[data-lane="${lane}"]`);
+  if (el) {
+    el.classList.add('active');
+    setTimeout(() => el.classList.remove('active'), 120);
+  }
+
+  // 判定环收缩反馈：记录按下时间，由主循环做 squeeze 动画
+  const ring = hitRings[lane];
+  if (ring) ring.userData.pressStart = performance.now() / 1000;
+
+  const now = performance.now() / 1000;
+
+  // —— 优先处理：该轨道上正在 smashing 的火焰球（连打削HP） ——
+  for (let i = 0; i < pitches.length; i++) {
+    const p = pitches[i];
+    if (p.state === 'smashing' && p.lane === lane) {
+      p.fireHp -= 1;
+      // 反馈：粒子 + 缩小火焰层
+      burst(p.endPos.x, p.endPos.y, p.endPos.z, 0xff6f00);
+      playHitSound(false);
+      if (p.mesh.userData.flame1) {
+        const s = 0.3 + p.fireHp / FIRE_HP * 0.7;
+        p.mesh.userData.flame1.scale.setScalar(s);
+        p.mesh.userData.flame2.scale.setScalar(s);
+      }
+      updateSmashPrompt(p);
+
+      // —— 每次成功连打都算 1 连击 + 小额分数 ——
+      state.combo += 1;
+      state.score += Math.round(50 * diffConf.scoreMul);
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      updateBigCombo(true);
+      checkComboMilestone(state.combo);
+
+      if (p.fireHp <= 0) {
+        // 击碎！
+        p.state = 'judged';
+        state.score += Math.round(800 * diffConf.scoreMul);
+        state.combo += 3;  // 击碎奖励额外 +3
+        state.perfect += 1;
+        state.health = Math.min(100, state.health + 10);
+        state.maxCombo = Math.max(state.maxCombo, state.combo);
+        showJudge('SMASH!!', 'perfect');
+        showSfx('ドガーン!!', '#e53935');
+        flashSpeedLines();
+        playHitSound(true);
+        // 大爆炸
+        for (let k = 0; k < 3; k++) {
+          burst(
+            p.endPos.x + (Math.random()-0.5)*0.6,
+            p.endPos.y + (Math.random()-0.5)*0.6,
+            p.endPos.z,
+            [0xffeb3b, 0xff6f00, 0xe53935][k]
+          );
+        }
+        document.body.classList.remove('shake');
+        void document.body.offsetWidth;
+        document.body.classList.add('shake');
+        setTimeout(() => document.body.classList.remove('shake'), 300);
+        updateBigCombo(true);
+        checkComboMilestone(state.combo);
+        hideSmashPrompt();
+        // 击飞
+        launchHomerun(p.endPos, new THREE.Vector3(
+          (Math.random()-0.5)*0.6, 0.4, -1
+        ).normalize());
+        scene.remove(p.mesh);
+        pitches.splice(i, 1);
+        refreshHUD();
+      }
+      refreshHUD();
+      return; // 火焰球连打消费掉这次按键
+    }
+  }
+
+  // —— 普通判定 ——
+  let bestIdx = -1;
+  let bestDt = Infinity;
+  for (let i = 0; i < pitches.length; i++) {
+    const p = pitches[i];
+    if (p.state !== 'flying') continue;
+    if (p.lane !== lane) continue;
+    const dt = Math.abs(now - p.hitT);
+    if (dt < bestDt) { bestDt = dt; bestIdx = i; }
+  }
+
+  if (bestIdx >= 0 && bestDt <= 0.22) {
+    const p = pitches[bestIdx];
+    // 火焰球到达判定框 → 进入 smashing 状态
+    if (p.isFire) {
+      p.state = 'smashing';
+      p.smashStartT = now;
+      // 粘在判定环位置
+      p.mesh.position.copy(p.endPos);
+      showSmashPrompt(p);
+      playHitSound(false);
+      return;
+    }
+    p.state = 'judged';
+    let verdict;
+    if (bestDt <= 0.08) {
+      verdict = 'perfect';
+      state.score += Math.round(300 * diffConf.scoreMul);
+      state.combo += 1;
+      state.perfect += 1;
+      state.health = Math.min(100, state.health + 2);
+      showJudge('PERFECT!!', 'perfect');
+      showSfx(SFX_PERFECT[Math.floor(Math.random()*SFX_PERFECT.length)], '#ff6f00');
+      flashSpeedLines();
+      playHitSound(true);
+      burst(p.endPos.x, p.endPos.y, p.endPos.z, 0xffd54f);
+      updateBigCombo(true);
+      checkComboMilestone(state.combo);
+      // 命中向外场飞
+      const dir = new THREE.Vector3(
+        (Math.random()-0.5) * 0.8,
+        0.2,
+        -1
+      ).normalize();
+      launchHomerun(p.endPos, dir);
+    } else {
+      verdict = 'good';
+      state.score += Math.round(120 * diffConf.scoreMul);
+      state.combo += 1;
+      state.good += 1;
+      showJudge('GOOD!', 'good');
+      showSfx(SFX_GOOD[Math.floor(Math.random()*SFX_GOOD.length)], '#4fc3f7');
+      playHitSound(false);
+      burst(p.endPos.x, p.endPos.y, p.endPos.z, 0x4fc3f7);
+      updateBigCombo(true);
+      checkComboMilestone(state.combo);
+      const dir = new THREE.Vector3(
+        (Math.random()-0.5) * 1.5,
+        0.3,
+        -0.8
+      ).normalize();
+      launchHomerun(p.endPos, dir);
+    }
+    state.maxCombo = Math.max(state.maxCombo, state.combo);
+    // 移除原来球
+    scene.remove(p.mesh);
+    pitches.splice(bestIdx, 1);
+  } else {
+    // 空挥不扣分，但 combo 不加
+    // 可选：轻微扣血？保持友好不扣
+  }
+  refreshHUD();
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (!state.running) return;
+  const mode = LANE_MODES[currentMode];
+  let k = e.key.toLowerCase();
+  // Space key 特殊处理
+  if (e.code === 'Space' || k === ' ') k = 'space';
+  const lane = mode.keys.indexOf(k);
+  if (lane >= 0) {
+    e.preventDefault();
+    triggerSwing(lane);
+  }
+});
+
+// 动态生成底部轨道按键 + 触屏响应
+const lanesContainer = document.getElementById('lanes');
+function rebuildLaneKeys() {
+  const mode = LANE_MODES[currentMode];
+  lanesContainer.innerHTML = '';
+  // 给 container 打个 mode-xk 标记，CSS 里 5K 空格键变宽用
+  lanesContainer.className = 'lanes mode-' + mode.count + 'k';
+  for (let i = 0; i < mode.count; i++) {
+    const el = document.createElement('div');
+    el.className = 'lane-key';
+    el.dataset.lane = i;
+    el.innerHTML = `<div class="k">${mode.labels[i]}</div><div class="p">${mode.parts[i]}</div>`;
+    el.style.pointerEvents = 'auto';
+    el.addEventListener('pointerdown', () => {
+      if (!state.running) return;
+      triggerSwing(i);
+    });
+    lanesContainer.appendChild(el);
+  }
+}
+rebuildLaneKeys();
+
+/* ---------- 主循环 ---------- */
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now() / 1000;
+
+  // BGM 调度
+  if (state.running && audioCtx) scheduleBGM();
+
+  // 谱面扫描：按预定拍位把音符投出
+  if (state.running && audioCtx) {
+    scanChart();
+
+    // 谱面跑完 + 所有球清空 → 胜利
+    if (chartIdx >= currentChart.length && pitches.length === 0) {
+      endGame(true);
+    }
+  }
+
+  // 更新来球位置
+  for (let i = pitches.length - 1; i >= 0; i--) {
+    const p = pitches[i];
+
+    // —— smashing 状态：火焰球卡在判定环等玩家连打 ——
+    if (p.state === 'smashing') {
+      const elapsed = now - p.smashStartT;
+      if (elapsed > FIRE_SMASH_WINDOW) {
+        // 超时没打爆 → Miss
+        state.miss += 1;
+        breakBigCombo();
+        state.combo = 0;
+        state.health -= diffConf.missPenalty * 2; // 火焰球失败扣血加倍
+        showJudge('BURN…', 'miss');
+        showSfx('燃え尽きた…', '#ef5350');
+        playMiss();
+        hideSmashPrompt();
+        // 火焰熄灭粒子
+        burst(p.endPos.x, p.endPos.y, p.endPos.z, 0x888888);
+        if (state.health <= 0) endGame(false);
+        refreshHUD();
+        scene.remove(p.mesh);
+        pitches.splice(i, 1);
+        continue;
+      }
+      // 脉动火焰
+      if (p.mesh.userData.flame1) {
+        const pulse = 1 + Math.sin(now * 18) * 0.08;
+        const scl = (0.3 + p.fireHp / FIRE_HP * 0.7) * pulse;
+        p.mesh.userData.flame1.scale.setScalar(scl);
+        p.mesh.userData.flame2.scale.setScalar(scl * 1.15);
+      }
+      p.mesh.rotation.y += dt * 12;
+      // 偶发火花粒子
+      if (Math.random() < 0.5) {
+        burst(
+          p.endPos.x + (Math.random()-0.5)*0.3,
+          p.endPos.y + (Math.random()-0.5)*0.3,
+          p.endPos.z,
+          [0xffeb3b, 0xff6f00][Math.floor(Math.random()*2)]
+        );
+      }
+      continue;
+    }
+
+    const flyT = p.flyTime || 1.1;
+    const t = (now - p.releaseT) / flyT; // 0..1
+    if (t > 1.35) {
+      // 错过
+      if (p.state === 'flying') {
+        state.miss += 1;
+        breakBigCombo();
+        state.combo = 0;
+        state.health -= diffConf.missPenalty;
+        showJudge('MISS', 'miss');
+        showSfx(SFX_MISS[Math.floor(Math.random()*SFX_MISS.length)], '#ef5350');
+        playMiss();
+        if (state.health <= 0) endGame(false);
+        refreshHUD();
+      }
+      scene.remove(p.mesh);
+      pitches.splice(i, 1);
+      continue;
+    }
+    // 抛物线：y 小小地先升后落
+    const arcY = Math.sin(Math.min(t, 1) * Math.PI) * 0.4;
+    const k = Math.min(t, 1);
+    p.mesh.position.x = THREE.MathUtils.lerp(p.startPos.x, p.endPos.x, k);
+    p.mesh.position.y = THREE.MathUtils.lerp(p.startPos.y, p.endPos.y, k) + arcY;
+    p.mesh.position.z = THREE.MathUtils.lerp(p.startPos.z, p.endPos.z, k);
+    // 旋转
+    p.mesh.rotation.x += dt * 12;
+    p.mesh.rotation.y += dt * 8;
+    // 越近越大拖尾
+    const trail = p.mesh.userData.trail;
+    if (trail) trail.material.opacity = 0.1 + k * 0.3;
+    // 火焰球飞行拖尾粒子（橙红）
+    if (p.isFire && Math.random() < 0.35) {
+      const bp = p.mesh.position;
+      burst(bp.x, bp.y, bp.z, [0xffeb3b, 0xff6f00, 0xe53935][Math.floor(Math.random()*3)]);
+    }
+    // 火焰球外层脉动
+    if (p.isFire && p.mesh.userData.flame1) {
+      const pulse = 1 + Math.sin(now * 14) * 0.1;
+      p.mesh.userData.flame1.scale.setScalar(pulse);
+      p.mesh.userData.flame2.scale.setScalar(pulse * 1.15);
+    }
+  }
+
+  // 判定环呼吸 + 按键收缩
+  const PRESS_DUR = 0.18; // 收缩动画时长
+  for (let i = 0; i < hitRings.length; i++) {
+    const r = hitRings[i];
+    r.rotation.z += dt * 0.6;
+    // 基础呼吸
+    let s = 1 + Math.sin(now * 4 + i) * 0.05;
+    // 按下收缩：0→0.45 先缩小到 0.6，0.45→1 反弹回 1
+    const pressT = r.userData.pressStart ? (now - r.userData.pressStart) / PRESS_DUR : 99;
+    if (pressT < 1) {
+      // 先缩后弹
+      const squeeze = pressT < 0.45
+        ? THREE.MathUtils.lerp(1, 0.55, pressT / 0.45)
+        : THREE.MathUtils.lerp(0.55, 1, (pressT - 0.45) / 0.55);
+      s *= squeeze;
+      // 颜色也变亮
+      r.material.color.setHex(0xffeb3b);
+      r.material.opacity = 1;
+    } else if (r.userData.pressStart) {
+      r.material.color.setHex(0xff6f00);
+      r.material.opacity = 0.85;
+      r.userData.pressStart = 0;
+    }
+    r.scale.set(s, s, 1);
+  }
+
+  // 球棒动画
+  if (swing.active) {
+    const st = (now - swing.startTime) / SWING_DURATION;
+    const maxLaneAbs = Math.max(...LANE_X.map(Math.abs)) || 1;
+    const laneOffset = LANE_X[swing.lane] / maxLaneAbs; // 归一化 -1..1
+    const BAT_BASE_X = 1.3;
+    if (st >= 1) {
+      swing.active = false;
+      batPivot.rotation.set(BAT_REST.x, BAT_REST.y, BAT_REST.z);
+      batPivot.position.x = BAT_BASE_X + laneOffset * 0.45;
+    } else {
+      // 0..0.5 快速挥出，0.5..1 收回
+      const f = st < 0.5 ? (st / 0.5) : 1 - (st - 0.5) / 0.5;
+      batPivot.rotation.x = THREE.MathUtils.lerp(BAT_REST.x, BAT_SWING.x, f);
+      batPivot.rotation.y = THREE.MathUtils.lerp(BAT_REST.y, BAT_SWING.y, f);
+      batPivot.rotation.z = THREE.MathUtils.lerp(BAT_REST.z, BAT_SWING.z, f);
+      batPivot.position.x = BAT_BASE_X + laneOffset * 0.45 * f;
+    }
+  }
+
+  // 投手投球动画（armR 上下挥）
+  const sinceThrow = now - pitcherAnim.throwAt;
+  if (sinceThrow >= 0 && sinceThrow < 0.6) {
+    const f = sinceThrow / 0.6;
+    armR.rotation.x = Math.sin(f * Math.PI) * -1.8; // 向前甩
+    pitcher.position.z = PITCHER_Z + Math.sin(f * Math.PI) * 0.3;
+  } else {
+    armR.rotation.x = 0.3;
+    pitcher.position.z = PITCHER_Z;
+  }
+
+  // 命中飞出的球（重力）
+  for (let i = hitBalls.length - 1; i >= 0; i--) {
+    const b = hitBalls[i];
+    b.userData.vel.y -= 22 * dt;
+    b.position.x += b.userData.vel.x * dt;
+    b.position.y += b.userData.vel.y * dt;
+    b.position.z += b.userData.vel.z * dt;
+    b.rotation.x += dt * 10;
+    if (b.position.y < 0 || b.position.length() > 120) {
+      scene.remove(b);
+      hitBalls.splice(i, 1);
+    }
+  }
+
+  // 粒子
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    const pos = p.geometry.attributes.position;
+    const arr = pos.array;
+    const vel = p.userData.vel;
+    p.userData.life += dt;
+    for (let j = 0; j < vel.length; j++) {
+      vel[j].y -= 12 * dt;
+      arr[j*3]   += vel[j].x * dt;
+      arr[j*3+1] += vel[j].y * dt;
+      arr[j*3+2] += vel[j].z * dt;
+    }
+    pos.needsUpdate = true;
+    p.material.opacity = Math.max(0, 1 - p.userData.life / 0.9);
+    if (p.userData.life > 0.9) {
+      scene.remove(p);
+      particles.splice(i, 1);
+    }
+  }
+
+  // 相机极轻微呼吸
+  camera.position.y = 3.4 + Math.sin(now * 1.2) * 0.04;
+  camera.lookAt(0, 2, -10);
+
+  // 云朵轻微漂浮 + 面向相机
+  for (let i = 0; i < clouds.length; i++) {
+    const c = clouds[i];
+    c.position.x += dt * 0.4;
+    if (c.position.x > 80) c.position.x = -80;
+    c.lookAt(camera.position);
+  }
+
+  renderer.render(scene, camera);
+}
+
+/* ---------- 开始 / 结束 ---------- */
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+
+function startGame() {
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  diffConf = DIFFICULTIES[currentDifficulty];
+
+  // 轨道模式生效
+  buildLanes();
+  rebuildLaneKeys();
+
+  // 生成谱面
+  currentChart = generateChart(diffConf);
+  chartIdx = 0;
+
+  state.score = 0;
+  state.combo = 0;
+  state.maxCombo = 0;
+  state.health = 100;
+  state.perfect = state.good = state.miss = 0;
+  state.startedAt = performance.now() / 1000;
+  refreshHUD();
+  bigCombo.className = 'big-combo';
+  hideSmashPrompt();
+  setFireMode(0);
+  overlay.classList.add('hide');
+
+  // 倒计时演出，结束后才正式开始
+  state.running = false;
+  playCountdown(() => {
+    state.running = true;
+    bgmStartTime = audioCtx.currentTime + 0.05;
+    scheduledTill = 0;
+  });
+}
+
+// READY → 3 → 2 → 1 → GO!
+function playCountdown(then) {
+  const cd = document.getElementById('countdown');
+  cd.classList.add('on');
+  cd.innerHTML = '';
+
+  const seq = [
+    { text: 'READY', cls: 'ready', dur: 1000, beep: 'low'  },
+    { text: '3',     cls: '',      dur: 1000, beep: 'mid'  },
+    { text: '2',     cls: '',      dur: 1000, beep: 'mid'  },
+    { text: '1',     cls: '',      dur: 1000, beep: 'mid'  },
+    { text: 'GO!!',  cls: 'go',    dur: 800,  beep: 'high' },
+  ];
+
+  let acc = 0;
+  seq.forEach((step, i) => {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'countdown-text ' + step.cls;
+      el.textContent = step.text;
+      cd.innerHTML = '';
+      cd.appendChild(el);
+      playBeep(step.beep);
+    }, acc);
+    acc += step.dur;
+  });
+
+  setTimeout(() => {
+    cd.classList.remove('on');
+    cd.innerHTML = '';
+    if (then) then();
+  }, acc);
+}
+
+function playBeep(kind) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const dst = audioCtx.createGain();
+  dst.gain.value = 0.35;
+  dst.connect(masterGain);
+  let f = 660, dur = 0.18;
+  if (kind === 'low')  { f = 440; dur = 0.22; }
+  if (kind === 'mid')  { f = 660; dur = 0.18; }
+  if (kind === 'high') { f = 1100; dur = 0.42; }
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.5, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(dst);
+  o.start(t); o.stop(t + dur + 0.05);
+  // GO 加上一点和声
+  if (kind === 'high') {
+    const o2 = audioCtx.createOscillator();
+    const g2 = audioCtx.createGain();
+    o2.type = 'sine';
+    o2.frequency.setValueAtTime(f * 1.5, t);
+    g2.gain.setValueAtTime(0, t);
+    g2.gain.linearRampToValueAtTime(0.3, t + 0.01);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o2.connect(g2); g2.connect(dst);
+    o2.start(t); o2.stop(t + dur + 0.05);
+  }
+}
+
+function endGame(win) {
+  state.running = false;
+  hideSmashPrompt();
+  setFireMode(0);
+  // 移除所有飞行球
+  pitches.forEach(p => scene.remove(p.mesh));
+  pitches.length = 0;
+
+  // —— 评级 —— 
+  const rank = computeRank();
+
+  // 先播评级演出，2.5s 后再弹结算面板
+  playRankShow(rank, () => showResultPanel(win, rank));
+}
+
+// 评级：综合命中率 + Max Combo
+function computeRank() {
+  const total = state.perfect + state.good + state.miss || 1;
+  const accuracy = (state.perfect * 1.0 + state.good * 0.6) / total;
+  const comboBonus = Math.min(1, state.maxCombo / 50);
+  // 0..1
+  const score = accuracy * 0.7 + comboBonus * 0.3;
+  if (score >= 0.92) return 'S';
+  if (score >= 0.78) return 'A';
+  if (score >= 0.55) return 'B';
+  return 'C';
+}
+
+const showStage = document.getElementById('showStage');
+
+function playRankShow(rank, then) {
+  showStage.classList.add('on');
+  showStage.innerHTML = '';
+
+  // 中央巨大字
+  const letter = document.createElement('div');
+  letter.className = 'rank-letter ' + rank.toLowerCase();
+  letter.textContent = rank;
+  showStage.appendChild(letter);
+
+  if (rank === 'S') {
+    // 啦啦队跳舞
+    const team = document.createElement('div');
+    team.className = 'cheer-team';
+    const girls = ['🤸‍♀️','💃','🎉','💃','🤸‍♀️'];
+    girls.forEach(g => {
+      const el = document.createElement('div');
+      el.className = 'cheer-girl dance';
+      el.textContent = g;
+      team.appendChild(el);
+    });
+    showStage.appendChild(team);
+    // 烟花
+    spawnFireworks(40);
+    setTimeout(() => spawnFireworks(40), 600);
+    setTimeout(() => spawnFireworks(40), 1200);
+    // 口哨庆祝
+    playWhistle();
+    playFanfare();
+  } else if (rank === 'A') {
+    spawnFireworks(30);
+    setTimeout(() => spawnFireworks(30), 700);
+    playFanfare();
+  } else if (rank === 'B') {
+    // 打者哭泣
+    const cry = document.createElement('div');
+    cry.className = 'crybaby';
+    cry.textContent = '😢';
+    showStage.appendChild(cry);
+    spawnTears(8);
+    playSadSound();
+  } else {
+    // C 大哭
+    const cry = document.createElement('div');
+    cry.className = 'crybaby';
+    cry.textContent = '😭';
+    showStage.appendChild(cry);
+    spawnTears(15);
+    setTimeout(() => spawnTears(15), 600);
+    playSadSound();
+    setTimeout(() => playSadSound(), 800);
+  }
+
+  setTimeout(() => {
+    showStage.classList.remove('on');
+    showStage.innerHTML = '';
+    if (then) then();
+  }, 2600);
+}
+
+function spawnFireworks(count) {
+  const colors = ['#ffeb3b','#ff5722','#e91e63','#03a9f4','#8bc34a','#ffffff','#ab47bc'];
+  for (let i = 0; i < count; i++) {
+    const fw = document.createElement('div');
+    fw.className = 'firework';
+    const cx = 10 + Math.random() * 80;     // 0-100% 横向
+    const cy = 15 + Math.random() * 50;     // 偏上
+    fw.style.left = cx + '%';
+    fw.style.top  = cy + '%';
+    fw.style.background = colors[Math.floor(Math.random() * colors.length)];
+    fw.style.boxShadow = `0 0 12px 4px ${fw.style.background}`;
+    const angle = Math.random() * Math.PI * 2;
+    const dist  = 80 + Math.random() * 140;
+    fw.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
+    fw.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
+    showStage.appendChild(fw);
+    setTimeout(() => fw.remove(), 1400);
+  }
+}
+
+function spawnTears(count) {
+  for (let i = 0; i < count; i++) {
+    const td = document.createElement('div');
+    td.className = 'tear-drop';
+    td.textContent = Math.random() < 0.5 ? '💧' : '💦';
+    td.style.left = (45 + Math.random() * 10) + '%';
+    td.style.top  = (45 + Math.random() * 6) + '%';
+    td.style.animationDelay = (Math.random() * 0.6) + 's';
+    showStage.appendChild(td);
+    setTimeout(() => td.remove(), 2400);
+  }
+}
+
+// 口哨：高音 sine 上下颤动
+function playWhistle() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const dst = audioCtx.createGain();
+  dst.gain.value = 0.25;
+  dst.connect(masterGain);
+  // 三段式上扬口哨
+  const segs = [
+    { f0: 1800, f1: 2400, t0: 0,    dur: 0.25 },
+    { f0: 2400, f1: 2200, t0: 0.27, dur: 0.18 },
+    { f0: 2200, f1: 2800, t0: 0.5,  dur: 0.4 },
+  ];
+  segs.forEach(s => {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(s.f0, t + s.t0);
+    o.frequency.exponentialRampToValueAtTime(s.f1, t + s.t0 + s.dur);
+    g.gain.setValueAtTime(0, t + s.t0);
+    g.gain.linearRampToValueAtTime(0.4, t + s.t0 + 0.02);
+    g.gain.setValueAtTime(0.4, t + s.t0 + s.dur - 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + s.t0 + s.dur);
+    o.connect(g); g.connect(dst);
+    o.start(t + s.t0); o.stop(t + s.t0 + s.dur + 0.05);
+  });
+}
+
+// 庆祝喇叭：大三和弦上扬
+function playFanfare() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const dst = audioCtx.createGain();
+  dst.gain.value = 0.35;
+  dst.connect(masterGain);
+  // C-E-G 大三和弦
+  const chord = [523, 659, 784];
+  // 三段渐进音
+  [0, 0.18, 0.36].forEach((delay, idx) => {
+    chord.forEach(f => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t + delay);
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 3200;
+      g.gain.setValueAtTime(0, t + delay);
+      g.gain.linearRampToValueAtTime(0.18, t + delay + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.5);
+      o.connect(lp); lp.connect(g); g.connect(dst);
+      o.start(t + delay); o.stop(t + delay + 0.55);
+    });
+  });
+  // 最后高八度长音
+  const high = audioCtx.createOscillator();
+  const hg = audioCtx.createGain();
+  high.type = 'triangle';
+  high.frequency.setValueAtTime(1046, t + 0.55);
+  hg.gain.setValueAtTime(0, t + 0.55);
+  hg.gain.linearRampToValueAtTime(0.25, t + 0.6);
+  hg.gain.setValueAtTime(0.25, t + 1.4);
+  hg.gain.exponentialRampToValueAtTime(0.001, t + 1.8);
+  high.connect(hg); hg.connect(dst);
+  high.start(t + 0.55); high.stop(t + 1.85);
+}
+
+// 失落音：下行小三度 + 钢琴感
+function playSadSound() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const dst = audioCtx.createGain();
+  dst.gain.value = 0.3;
+  dst.connect(masterGain);
+  // 下行四音：A4 → G4 → F4 → E4
+  const notes = [440, 392, 349, 329];
+  notes.forEach((f, i) => {
+    const start = t + i * 0.18;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(f, start);
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(0.3, start + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, start + 0.6);
+    o.connect(g); g.connect(dst);
+    o.start(start); o.stop(start + 0.65);
+  });
+}
+
+function showResultPanel(win, rank) {
+  // 结算面板
+  overlay.classList.remove('hide');
+  const rankColor = { S:'#ffeb3b', A:'#ff6f00', B:'#4fc3f7', C:'#9e9e9e' }[rank];
+  overlay.querySelector('.card').innerHTML = `
+    <h1>${win ? 'HOME RUN!' : 'GAME OVER'}</h1>
+    <div class="sub">本局结算 · ${diffConf.name} · ${LANE_MODES[currentMode].name}</div>
+    <div style="font-family:Bangers,cursive;font-size:88px;line-height:1;color:${rankColor};-webkit-text-stroke:4px #111;text-shadow:6px 6px 0 #111;margin:6px 0 2px;">RANK ${rank}</div>
+    <div class="rules" style="text-align:center">
+      <div class="result-line">SCORE: <b>${state.score}</b></div>
+      <div class="result-line">MAX COMBO: <b>${state.maxCombo}</b></div>
+      <div class="result-line" style="color:#ffd54f">PERFECT: <b>${state.perfect}</b></div>
+      <div class="result-line" style="color:#4fc3f7">GOOD: <b>${state.good}</b></div>
+      <div class="result-line" style="color:#ef5350">MISS: <b>${state.miss}</b></div>
+    </div>
+    <div class="difficulty" id="difficulty2">
+      <button class="diff-btn ${currentDifficulty===1?'sel':''}" data-diff="1">EASY</button>
+      <button class="diff-btn ${currentDifficulty===2?'sel':''}" data-diff="2">NORMAL</button>
+      <button class="diff-btn ${currentDifficulty===3?'sel':''}" data-diff="3">HARD</button>
+    </div>
+    <div class="difficulty" id="modeSel2">
+      <button class="diff-btn ${currentMode===4?'sel':''}" data-mode="4">4K</button>
+      <button class="diff-btn ${currentMode===5?'sel':''}" data-mode="5">5K</button>
+      <button class="diff-btn ${currentMode===6?'sel':''}" data-mode="6">6K</button>
+    </div>
+    <button class="btn" id="restartBtn">PLAY AGAIN</button>
+  `;
+  bindDifficultyButtons(document.getElementById('difficulty2'));
+  bindModeButtons(document.getElementById('modeSel2'));
+  document.getElementById('restartBtn').addEventListener('click', startGame);
+}
+
+function bindDifficultyButtons(container) {
+  if (!container) return;
+  container.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentDifficulty = parseInt(btn.dataset.diff, 10);
+      diffConf = DIFFICULTIES[currentDifficulty];
+      container.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('sel'));
+      btn.classList.add('sel');
+    });
+  });
+}
+
+function bindModeButtons(container) {
+  if (!container) return;
+  container.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentMode = parseInt(btn.dataset.mode, 10);
+      container.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('sel'));
+      btn.classList.add('sel');
+      // 即时预览轨道/按键
+      buildLanes();
+      rebuildLaneKeys();
+    });
+  });
+}
+bindDifficultyButtons(document.getElementById('difficulty'));
+bindModeButtons(document.getElementById('modeSel'));
+
+startBtn.addEventListener('click', startGame);
+
+animate();
+</script>
+</body>
+</html>
